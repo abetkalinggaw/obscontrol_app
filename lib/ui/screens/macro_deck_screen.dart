@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptics.dart';
 import '../../models/macro_action.dart';
@@ -20,12 +21,19 @@ class MacroDeckScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => EditMacroDialog(
         macro: macro,
         availableScenes: scenes.isNotEmpty
             ? scenes
-            : ['Gameplay 4K', 'Camera Main', 'BRB / Intermission', 'Screen Share', 'Ending Credits'],
+            : [
+                'Gameplay 4K',
+                'Camera Main',
+                'BRB / Intermission',
+                'Screen Share',
+                'Ending Credits',
+              ],
         availableAudioSources: audios.isNotEmpty
             ? audios
             : ['Mic/Aux', 'Desktop Audio', 'Spotify BGM', 'Discord Call'],
@@ -53,7 +61,11 @@ class MacroDeckScreen extends ConsumerWidget {
               const Expanded(
                 child: Row(
                   children: [
-                    Icon(Icons.grid_view_rounded, size: 16, color: AppColors.accentCyan),
+                    Icon(
+                      Icons.grid_view_rounded,
+                      size: 16,
+                      color: AppColors.accentCyan,
+                    ),
                     SizedBox(width: 6),
                     Flexible(
                       child: Text(
@@ -90,8 +102,15 @@ class MacroDeckScreen extends ConsumerWidget {
                         ),
                       );
                     },
-                    icon: const Icon(Icons.restart_alt_rounded, size: 20, color: AppColors.textSecondary),
-                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    icon: const Icon(
+                      Icons.restart_alt_rounded,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                     padding: EdgeInsets.zero,
                     tooltip: 'Reset Macro Deck to Defaults',
                   ),

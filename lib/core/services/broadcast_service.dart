@@ -39,6 +39,7 @@ abstract class BroadcastService {
     required String host,
     required int port,
     required String password,
+    Map<String, String> accessHeaders = const {},
   });
 
   void disconnect({bool notify = true});

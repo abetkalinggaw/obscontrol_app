@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import '../services/cloudflare_credentials_service.dart';
+import '../../models/connection_state.dart';
+
 /// Structured connection data extracted from a scanned QR or barcode.
 class ObsConnectionData {
   final String host;
@@ -19,7 +22,8 @@ class ObsConnectionData {
   });
 
   @override
-  String toString() => 'ObsConnectionData(host: $host, port: $port, password: ${password.isEmpty ? "none" : "***"}, name: $name)';
+  String toString() =>
+      'ObsConnectionData(host: $host, port: $port, password: ${password.isEmpty ? "none" : "***"}, name: $name)';
 }
 
 /// Robust parser for OBS Studio WebSocket barcodes and QR codes.
@@ -65,7 +69,8 @@ class ObsQrParser {
       if (decoded is! Map<String, dynamic>) return null;
 
       // Extract host / server IP
-      String? host = decoded['server']?.toString() ??
+      String? host =
+          decoded['server']?.toString() ??
           decoded['host']?.toString() ??
           decoded['address']?.toString() ??
           decoded['ip']?.toString();
@@ -86,6 +91,7 @@ class ObsQrParser {
       }
 
       if (host == null || host.trim().isEmpty) return null;
+      if (isCloudflareHost(host)) return _tryParseUri(host);
 
       // Extract port
       int port = 4455;
@@ -97,14 +103,16 @@ class ObsQrParser {
       }
 
       // Extract password / auth / secret
-      final password = decoded['auth']?.toString() ??
+      final password =
+          decoded['auth']?.toString() ??
           decoded['password']?.toString() ??
           decoded['pw']?.toString() ??
           decoded['secret']?.toString() ??
           '';
 
       // Extract name
-      final name = decoded['name']?.toString() ??
+      final name =
+          decoded['name']?.toString() ??
           decoded['serverName']?.toString() ??
           'OBS Studio ($host)';
 
@@ -125,6 +133,20 @@ class ObsQrParser {
     try {
       final uri = Uri.parse(content);
       if (uri.host.isEmpty) return null;
+      if (uri.scheme == 'wss' || uri.scheme == 'https') {
+        final endpoint = connectionUri(
+          content,
+          443,
+          uri.scheme == 'https' && !isQuickTunnelUri(uri)
+              ? StreamingSoftware.vmix
+              : StreamingSoftware.obsStudio,
+        );
+        return ObsConnectionData(
+          host: endpoint.toString(),
+          port: endpoint.port,
+        );
+      }
+      if (!['ws', 'obs', 'obsws', 'http'].contains(uri.scheme)) return null;
 
       final host = uri.host;
       final port = uri.port > 0 ? uri.port : 4455;
@@ -168,8 +190,8 @@ class ObsQrParser {
     if (host.isEmpty) return null;
 
     // Validate if host looks like an IP, hostname, or localhost
-    final isLikelyHost = host == 'localhost' ||
-        RegExp(r'^[a-zA-Z0-9.\-_]+$').hasMatch(host);
+    final isLikelyHost =
+        host == 'localhost' || RegExp(r'^[a-zA-Z0-9.\-_]+$').hasMatch(host);
     if (!isLikelyHost) return null;
 
     int port = 4455;

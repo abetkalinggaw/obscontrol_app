@@ -97,14 +97,14 @@ void main() {
   group('ObsStats Unit Tests', () {
     test('default constructor sets sensible defaults', () {
       const stats = ObsStats();
-      expect(stats.activeFps, 60.0);
-      expect(stats.cpuUsage, 4.2);
-      expect(stats.memoryUsage, 180.5);
-      expect(stats.averageFrameTimeMs, 16.6);
-      expect(stats.renderSkippedFrames, 0);
-      expect(stats.renderTotalFrames, 0);
-      expect(stats.outputSkippedFrames, 0);
-      expect(stats.outputTotalFrames, 0);
+      expect(stats.activeFps, isNull);
+      expect(stats.cpuUsage, isNull);
+      expect(stats.memoryUsage, isNull);
+      expect(stats.averageFrameTimeMs, isNull);
+      expect(stats.renderSkippedFrames, isNull);
+      expect(stats.renderTotalFrames, isNull);
+      expect(stats.outputSkippedFrames, isNull);
+      expect(stats.outputTotalFrames, isNull);
       expect(stats.isStreaming, isFalse);
       expect(stats.isRecording, isFalse);
       expect(stats.isReplayBufferActive, isFalse);

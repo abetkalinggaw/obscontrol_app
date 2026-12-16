@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,7 +46,10 @@ void main() {
     });
 
     test('discovers active socket and streams via onDiscovered', () async {
-      final serverSocket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final serverSocket = await ServerSocket.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
       final mockPort = serverSocket.port;
       serverSocket.listen((client) {
         client.close();
@@ -95,18 +99,19 @@ void main() {
                     child: ElevatedButton(
                       onPressed: () => QuickConnectSheet.show(
                         context,
-                        discoveryScanner: ({
-                          software,
-                          customPort,
-                          preferredHost,
-                          onProgress,
-                          onDiscovered,
-                          isCancelled,
-                        }) async {
-                          onProgress?.call(0.5, 'Found instance!');
-                          onDiscovered?.call(mockServer);
-                          return [mockServer];
-                        },
+                        discoveryScanner:
+                            ({
+                              software,
+                              customPort,
+                              preferredHost,
+                              onProgress,
+                              onDiscovered,
+                              isCancelled,
+                            }) async {
+                              onProgress?.call(0.5, 'Found instance!');
+                              onDiscovered?.call(mockServer);
+                              return [mockServer];
+                            },
                       ),
                       child: const Text('OPEN QUICK CONNECT'),
                     ),
@@ -124,8 +129,14 @@ void main() {
         // Verify initial text fields are empty
         final hostFieldFinder = find.byType(TextField).at(0);
         final portFieldFinder = find.byType(TextField).at(1);
-        expect(tester.widget<TextField>(hostFieldFinder).controller?.text, isEmpty);
-        expect(tester.widget<TextField>(portFieldFinder).controller?.text, isEmpty);
+        expect(
+          tester.widget<TextField>(hostFieldFinder).controller?.text,
+          isEmpty,
+        );
+        expect(
+          tester.widget<TextField>(portFieldFinder).controller?.text,
+          isEmpty,
+        );
 
         // Verify Scan LAN button exists
         expect(find.text('Scan LAN'), findsOneWidget);
@@ -141,6 +152,7 @@ void main() {
         expect(find.text('CONNECT'), findsOneWidget);
 
         // Tap the "Input" button
+        await tester.ensureVisible(find.text('Input'));
         await tester.tap(find.text('Input'));
         await tester.pumpAndSettle();
 
@@ -161,70 +173,73 @@ void main() {
         // Verify obs provider status is still disconnected (did NOT auto-connect!)
         final element = tester.element(find.byType(QuickConnectSheet));
         final container = ProviderScope.containerOf(element);
-        expect(container.read(obsProvider).status, ObsConnectionStatus.disconnected);
+        expect(
+          container.read(obsProvider).status,
+          ObsConnectionStatus.disconnected,
+        );
       },
     );
 
-    testWidgets(
-      'Tapping "Stop Scan" cancels the active scan',
-      (WidgetTester tester) async {
-        final completer = Completer<List<DiscoveredObsServer>>();
+    testWidgets('Tapping "Stop Scan" cancels the active scan', (
+      WidgetTester tester,
+    ) async {
+      final completer = Completer<List<DiscoveredObsServer>>();
 
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [storageServiceProvider.overrideWithValue(storage)],
-            child: MaterialApp(
-              theme: AppTheme.darkTheme,
-              home: Builder(
-                builder: (context) => Scaffold(
-                  body: Center(
-                    child: ElevatedButton(
-                      onPressed: () => QuickConnectSheet.show(
-                        context,
-                        discoveryScanner: ({
-                          software,
-                          customPort,
-                          preferredHost,
-                          onProgress,
-                          onDiscovered,
-                          isCancelled,
-                        }) async {
-                          onProgress?.call(0.1, 'Scanning host...');
-                          return completer.future;
-                        },
-                      ),
-                      child: const Text('OPEN QUICK CONNECT'),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [storageServiceProvider.overrideWithValue(storage)],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () => QuickConnectSheet.show(
+                      context,
+                      discoveryScanner:
+                          ({
+                            software,
+                            customPort,
+                            preferredHost,
+                            onProgress,
+                            onDiscovered,
+                            isCancelled,
+                          }) async {
+                            onProgress?.call(0.1, 'Scanning host...');
+                            return completer.future;
+                          },
                     ),
+                    child: const Text('OPEN QUICK CONNECT'),
                   ),
                 ),
               ),
             ),
           ),
-        );
+        ),
+      );
 
-        // Open sheet
-        await tester.tap(find.text('OPEN QUICK CONNECT'));
-        await tester.pumpAndSettle();
+      // Open sheet
+      await tester.tap(find.text('OPEN QUICK CONNECT'));
+      await tester.pumpAndSettle();
 
-        // Tap Scan LAN
-        await tester.tap(find.text('Scan LAN'));
-        await tester.pump();
+      // Tap Scan LAN
+      await tester.tap(find.text('Scan LAN'));
+      await tester.pump();
 
-        // "Stop Scan" button should be visible while scanning
-        expect(find.text('Stop Scan'), findsOneWidget);
+      // "Stop Scan" button should be visible while scanning
+      expect(find.text('Stop Scan'), findsOneWidget);
 
-        // Tap Stop Scan
-        await tester.tap(find.text('Stop Scan'));
-        await tester.pump();
+      // Tap Stop Scan
+      await tester.tap(find.text('Stop Scan'));
+      await tester.pump();
 
-        // "Scan LAN" button should reappear and status text should reflect stopped
-        expect(find.text('Scan LAN'), findsOneWidget);
-        expect(find.text('Scan stopped.'), findsOneWidget);
+      // "Scan LAN" button should reappear and status text should reflect stopped
+      expect(find.text('Scan LAN'), findsOneWidget);
+      expect(find.text('Scan stopped.'), findsOneWidget);
 
-        // Complete future so no hanging timers remain
-        completer.complete([]);
-        await tester.pumpAndSettle();
-      },
-    );
+      // Complete future so no hanging timers remain
+      completer.complete([]);
+      await tester.pumpAndSettle();
+    });
   });
 }

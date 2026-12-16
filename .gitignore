@@ -23,6 +23,8 @@ migrate_working_dir/
 .impeccable/
 DESIGN.md
 PRODUCT.md
+docs/
+CLOUDFLARE_TUNNEL_PLAN.md
 
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line
@@ -31,7 +33,6 @@ PRODUCT.md
 
 # Flutter/Dart/Pub related
 **/doc/api/
-**/ios/Flutter/.last_build_id
 .dart_tool/
 .flutter-plugins-dependencies
 .pub-cache/

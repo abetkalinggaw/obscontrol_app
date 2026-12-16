@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptics.dart';
 
@@ -26,7 +28,7 @@ class SafeActionDialog extends StatelessWidget {
     Color confirmColor = AppColors.liveRed,
   }) {
     Haptics.alert();
-    return showDialog<bool>(
+    return showAdaptiveDialog<bool>(
       context: context,
       builder: (ctx) => SafeActionDialog(
         title: title,
@@ -40,6 +42,27 @@ class SafeActionDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (Theme.of(context).platform == TargetPlatform.iOS) {
+      return CupertinoAlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: confirmColor == AppColors.liveRed,
+            onPressed: () {
+              Haptics.heavy();
+              onConfirm();
+            },
+            child: Text(confirmLabel),
+          ),
+        ],
+      );
+    }
     return Dialog(
       backgroundColor: AppColors.surfaceElevated,
       elevation: 0,
@@ -69,7 +92,11 @@ class SafeActionDialog extends StatelessWidget {
                       width: 1.0,
                     ),
                   ),
-                  child: Icon(Icons.warning_amber_rounded, color: confirmColor, size: 22),
+                  child: Icon(
+                    Icons.warning_amber_rounded,
+                    color: confirmColor,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -100,7 +127,10 @@ class SafeActionDialog extends StatelessWidget {
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(5),
                     ),
@@ -122,7 +152,10 @@ class SafeActionDialog extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     backgroundColor: confirmColor,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 10,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(5),
                     ),

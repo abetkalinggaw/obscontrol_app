@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import 'app_colors.dart';
 
 /// Pitch Dark Precision — Flat Minimalist Theme.
@@ -7,24 +9,54 @@ class AppTheme {
   AppTheme._();
 
   static ThemeData get darkTheme {
-    final baseTextTheme = GoogleFonts.spaceGroteskTextTheme(ThemeData.dark().textTheme);
+    final baseTextTheme = GoogleFonts.spaceGroteskTextTheme(
+      ThemeData.dark().textTheme,
+    );
     final spaceGroteskFamily = GoogleFonts.spaceGrotesk().fontFamily;
 
     return ThemeData(
       brightness: Brightness.dark,
       useMaterial3: true,
+      cupertinoOverrideTheme: const CupertinoThemeData(
+        brightness: Brightness.dark,
+        primaryColor: AppColors.accentCyan,
+      ),
       fontFamily: spaceGroteskFamily,
       scaffoldBackgroundColor: AppColors.background,
       textTheme: baseTextTheme.copyWith(
-        bodyLarge: baseTextTheme.bodyLarge?.copyWith(color: AppColors.textPrimary),
-        bodyMedium: baseTextTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
-        bodySmall: baseTextTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-        titleLarge: baseTextTheme.titleLarge?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
-        titleMedium: baseTextTheme.titleMedium?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
-        titleSmall: baseTextTheme.titleSmall?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
-        labelLarge: baseTextTheme.labelLarge?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
-        labelMedium: baseTextTheme.labelMedium?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
-        labelSmall: baseTextTheme.labelSmall?.copyWith(color: AppColors.textMuted, fontWeight: FontWeight.w600),
+        bodyLarge: baseTextTheme.bodyLarge?.copyWith(
+          color: AppColors.textPrimary,
+        ),
+        bodyMedium: baseTextTheme.bodyMedium?.copyWith(
+          color: AppColors.textPrimary,
+        ),
+        bodySmall: baseTextTheme.bodySmall?.copyWith(
+          color: AppColors.textSecondary,
+        ),
+        titleLarge: baseTextTheme.titleLarge?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
+        titleMedium: baseTextTheme.titleMedium?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
+        titleSmall: baseTextTheme.titleSmall?.copyWith(
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w600,
+        ),
+        labelLarge: baseTextTheme.labelLarge?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
+        labelMedium: baseTextTheme.labelMedium?.copyWith(
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w600,
+        ),
+        labelSmall: baseTextTheme.labelSmall?.copyWith(
+          color: AppColors.textMuted,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       colorScheme: const ColorScheme.dark(
         primary: AppColors.liveRed,
@@ -71,7 +103,10 @@ class AppTheme {
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(5),
-            side: const BorderSide(color: AppColors.surfaceBorderBold, width: 1.0),
+            side: const BorderSide(
+              color: AppColors.surfaceBorderBold,
+              width: 1.0,
+            ),
           ),
           textStyle: GoogleFonts.spaceGrotesk(
             fontSize: 13,
@@ -87,9 +122,7 @@ class AppTheme {
           minimumSize: const Size(48, 44),
           elevation: 0,
           shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(5),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
           textStyle: GoogleFonts.spaceGrotesk(
             fontSize: 13,
             fontWeight: FontWeight.w800,
@@ -102,10 +135,11 @@ class AppTheme {
           foregroundColor: AppColors.textPrimary,
           minimumSize: const Size(48, 44),
           elevation: 0,
-          side: const BorderSide(color: AppColors.surfaceBorderBold, width: 1.0),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(5),
+          side: const BorderSide(
+            color: AppColors.surfaceBorderBold,
+            width: 1.0,
           ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
           textStyle: GoogleFonts.spaceGrotesk(
             fontSize: 13,
             fontWeight: FontWeight.w700,
@@ -119,7 +153,10 @@ class AppTheme {
         shadowColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(6),
-          side: const BorderSide(color: AppColors.surfaceBorderBold, width: 1.2),
+          side: const BorderSide(
+            color: AppColors.surfaceBorderBold,
+            width: 1.2,
+          ),
         ),
         titleTextStyle: GoogleFonts.spaceGrotesk(
           fontSize: 16,
@@ -153,14 +190,14 @@ class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(5),
-          side: const BorderSide(color: AppColors.surfaceBorderBold, width: 1.0),
+          side: const BorderSide(
+            color: AppColors.surfaceBorderBold,
+            width: 1.0,
+          ),
         ),
         behavior: SnackBarBehavior.floating,
       ),
-      iconTheme: const IconThemeData(
-        color: AppColors.textPrimary,
-        size: 20,
-      ),
+      iconTheme: const IconThemeData(color: AppColors.textPrimary, size: 20),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.surface,
         selectedItemColor: AppColors.accentCyan,
@@ -181,21 +218,36 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.backgroundDeep,
-        hintStyle: GoogleFonts.spaceGrotesk(color: AppColors.textMuted, fontSize: 13),
-        labelStyle: GoogleFonts.spaceGrotesk(color: AppColors.textSecondary, fontSize: 13),
+        hintStyle: GoogleFonts.spaceGrotesk(
+          color: AppColors.textMuted,
+          fontSize: 13,
+        ),
+        labelStyle: GoogleFonts.spaceGrotesk(
+          color: AppColors.textSecondary,
+          fontSize: 13,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(5),
-          borderSide: const BorderSide(color: AppColors.surfaceBorder, width: 1.0),
+          borderSide: const BorderSide(
+            color: AppColors.surfaceBorder,
+            width: 1.0,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(5),
-          borderSide: const BorderSide(color: AppColors.surfaceBorder, width: 1.0),
+          borderSide: const BorderSide(
+            color: AppColors.surfaceBorder,
+            width: 1.0,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(5),
           borderSide: const BorderSide(color: AppColors.accentCyan, width: 1.2),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
       ),
     );
   }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptics.dart';
 
@@ -47,15 +49,41 @@ class LiquidGlassBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (Theme.of(context).platform == TargetPlatform.iOS) {
+      return CupertinoTabBar(
+        currentIndex: currentIndex,
+        height: 54,
+        activeColor: AppColors.accentCyan,
+        inactiveColor: AppColors.textSecondary,
+        backgroundColor: AppColors.surface,
+        onTap: onTap,
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.rectangle_stack),
+            label: 'Switcher',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.square_grid_2x2),
+            label: 'Multiview',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.slider_horizontal_3),
+            label: 'Audio',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.settings),
+            label: 'Settings',
+          ),
+        ],
+      );
+    }
     final barBody = SizedBox(
       height: 54,
       child: Row(
         children: List.generate(_items.length, (index) {
           final item = _items[index];
           final isSelected = currentIndex == index;
-          return Expanded(
-            child: _buildItem(context, index, item, isSelected),
-          );
+          return Expanded(child: _buildItem(context, index, item, isSelected));
         }),
       ),
     );
@@ -65,10 +93,7 @@ class LiquidGlassBottomBar extends StatelessWidget {
         decoration: const BoxDecoration(
           color: AppColors.surface,
           border: Border(
-            top: BorderSide(
-              color: AppColors.surfaceBorder,
-              width: 1.0,
-            ),
+            top: BorderSide(color: AppColors.surfaceBorder, width: 1.0),
           ),
         ),
         child: SafeArea(
@@ -87,20 +112,19 @@ class LiquidGlassBottomBar extends StatelessWidget {
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(
-          top: BorderSide(
-            color: AppColors.surfaceBorder,
-            width: 1.0,
-          ),
+          top: BorderSide(color: AppColors.surfaceBorder, width: 1.0),
         ),
       ),
-      child: SafeArea(
-        top: false,
-        child: barBody,
-      ),
+      child: SafeArea(top: false, child: barBody),
     );
   }
 
-  Widget _buildItem(BuildContext context, int index, _NavItem item, bool isSelected) {
+  Widget _buildItem(
+    BuildContext context,
+    int index,
+    _NavItem item,
+    bool isSelected,
+  ) {
     return Tooltip(
       message: item.tooltip,
       child: Semantics(
@@ -125,7 +149,9 @@ class LiquidGlassBottomBar extends StatelessWidget {
                   curve: Curves.easeOut,
                   height: 2.5,
                   decoration: BoxDecoration(
-                    color: isSelected ? AppColors.accentCyan : Colors.transparent,
+                    color: isSelected
+                        ? AppColors.accentCyan
+                        : Colors.transparent,
                     borderRadius: const BorderRadius.only(
                       bottomLeft: Radius.circular(2),
                       bottomRight: Radius.circular(2),
@@ -144,16 +170,22 @@ class LiquidGlassBottomBar extends StatelessWidget {
                     Icon(
                       isSelected ? item.activeIcon : item.icon,
                       size: 21,
-                      color: isSelected ? AppColors.textPrimary : AppColors.textMuted,
+                      color: isSelected
+                          ? AppColors.textPrimary
+                          : AppColors.textMuted,
                     ),
                     const SizedBox(height: 3),
                     Text(
                       item.label,
                       style: TextStyle(
                         fontSize: 10,
-                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                        fontWeight: isSelected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
                         letterSpacing: 0.6,
-                        color: isSelected ? AppColors.textPrimary : AppColors.textMuted,
+                        color: isSelected
+                            ? AppColors.textPrimary
+                            : AppColors.textMuted,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

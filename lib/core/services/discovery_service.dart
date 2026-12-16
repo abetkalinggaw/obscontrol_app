@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import '../../models/connection_state.dart';
 
 class DiscoveredObsServer {
@@ -37,7 +38,8 @@ class DiscoveryService {
     }
     if (software != null) {
       ports.add(software.defaultPort);
-      if (software == StreamingSoftware.obsStudio || software == StreamingSoftware.streamlabs) {
+      if (software == StreamingSoftware.obsStudio ||
+          software == StreamingSoftware.streamlabs) {
         ports.add(4455);
         ports.add(4444);
       } else if (software == StreamingSoftware.vmix) {
@@ -52,7 +54,9 @@ class DiscoveryService {
     final candidates = <String>{};
 
     // User-entered preferred host / IP
-    if (preferredHost != null && preferredHost.trim().isNotEmpty) {
+    if (preferredHost != null &&
+        preferredHost.trim().isNotEmpty &&
+        !preferredHost.contains('://')) {
       final clean = preferredHost
           .trim()
           .replaceAll(RegExp(r'^(https?|ws|wss)://'), '')
@@ -148,60 +152,68 @@ class DiscoveryService {
 
       final batch = candidateList.sublist(
         i,
-        (i + batchSize < candidateList.length) ? i + batchSize : candidateList.length,
+        (i + batchSize < candidateList.length)
+            ? i + batchSize
+            : candidateList.length,
       );
 
-      await Future.wait(batch.map((host) async {
-        if (isCancelled?.call() == true) return;
-
-        for (final port in portList) {
+      await Future.wait(
+        batch.map((host) async {
           if (isCancelled?.call() == true) return;
 
-          Socket? socket;
-          try {
-            socket = await Socket.connect(
-              host,
-              port,
-              timeout: const Duration(milliseconds: 250),
-            );
-            final key = '$host:$port';
-            if (!seenServerKeys.contains(key)) {
-              seenServerKeys.add(key);
-              final resolvedSoftware = _resolveSoftware(port, software);
-              final server = DiscoveredObsServer(
-                ip: host,
-                port: port,
-                name: _resolveServerName(host, port, software),
-                software: resolvedSoftware,
-              );
-              discovered.add(server);
-              onDiscovered?.call(server);
-            }
-          } catch (_) {
-            // Port unreachable or closed
-          } finally {
-            try {
-              socket?.destroy();
-            } catch (_) {}
-          }
+          for (final port in portList) {
+            if (isCancelled?.call() == true) return;
 
-          checked++;
-          final now = DateTime.now();
-          if (now.difference(lastProgressAt).inMilliseconds >= 100 || checked == totalChecks) {
-            lastProgressAt = now;
-            onProgress?.call(
-              totalChecks > 0 ? (checked / totalChecks).clamp(0.0, 1.0) : 1.0,
-              'Scanning $host:$port...',
-            );
+            Socket? socket;
+            try {
+              socket = await Socket.connect(
+                host,
+                port,
+                timeout: const Duration(milliseconds: 250),
+              );
+              final key = '$host:$port';
+              if (!seenServerKeys.contains(key)) {
+                seenServerKeys.add(key);
+                final resolvedSoftware = _resolveSoftware(port, software);
+                final server = DiscoveredObsServer(
+                  ip: host,
+                  port: port,
+                  name: _resolveServerName(host, port, software),
+                  software: resolvedSoftware,
+                );
+                discovered.add(server);
+                onDiscovered?.call(server);
+              }
+            } catch (_) {
+              // Port unreachable or closed
+            } finally {
+              try {
+                socket?.destroy();
+              } catch (_) {}
+            }
+
+            checked++;
+            final now = DateTime.now();
+            if (now.difference(lastProgressAt).inMilliseconds >= 100 ||
+                checked == totalChecks) {
+              lastProgressAt = now;
+              onProgress?.call(
+                totalChecks > 0 ? (checked / totalChecks).clamp(0.0, 1.0) : 1.0,
+                'Scanning $host:$port...',
+              );
+            }
           }
-        }
-      }));
+        }),
+      );
     }
 
     return discovered;
   }
 
-  static StreamingSoftware _resolveSoftware(int port, StreamingSoftware? currentSoftware) {
+  static StreamingSoftware _resolveSoftware(
+    int port,
+    StreamingSoftware? currentSoftware,
+  ) {
     if (port == 8088) return StreamingSoftware.vmix;
     if (port == 4455) {
       if (currentSoftware == StreamingSoftware.streamlabs) {
@@ -213,7 +225,11 @@ class DiscoveryService {
     return currentSoftware ?? StreamingSoftware.obsStudio;
   }
 
-  static String _resolveServerName(String host, int port, StreamingSoftware? currentSoftware) {
+  static String _resolveServerName(
+    String host,
+    int port,
+    StreamingSoftware? currentSoftware,
+  ) {
     final sw = _resolveSoftware(port, currentSoftware);
     if (port == 4444) {
       return 'OBS Studio v4 ($host:$port)';

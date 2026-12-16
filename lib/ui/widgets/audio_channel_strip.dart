@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptics.dart';
 import '../../models/obs_audio_source.dart';
@@ -20,9 +22,19 @@ class AudioChannelStrip extends StatelessWidget {
 
   IconData _getSourceIcon(String name) {
     final lower = name.toLowerCase();
-    if (lower.contains('mic') || lower.contains('aux')) return Icons.mic_none_rounded;
-    if (lower.contains('spotify') || lower.contains('music') || lower.contains('bgm')) return Icons.music_note_rounded;
-    if (lower.contains('discord') || lower.contains('call') || lower.contains('chat')) return Icons.headset_rounded;
+    if (lower.contains('mic') || lower.contains('aux')) {
+      return Icons.mic_none_rounded;
+    }
+    if (lower.contains('spotify') ||
+        lower.contains('music') ||
+        lower.contains('bgm')) {
+      return Icons.music_note_rounded;
+    }
+    if (lower.contains('discord') ||
+        lower.contains('call') ||
+        lower.contains('chat')) {
+      return Icons.headset_rounded;
+    }
     if (lower.contains('game')) return Icons.sports_esports_rounded;
     return Icons.volume_up_rounded;
   }
@@ -39,7 +51,9 @@ class AudioChannelStrip extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(5),
         border: Border.all(
-          color: isMuted ? AppColors.liveRed.withValues(alpha: 0.6) : AppColors.surfaceBorder,
+          color: isMuted
+              ? AppColors.liveRed.withValues(alpha: 0.6)
+              : AppColors.surfaceBorder,
           width: 1.0,
         ),
       ),
@@ -50,10 +64,14 @@ class AudioChannelStrip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
             decoration: BoxDecoration(
               color: AppColors.surfaceElevated,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(4),
+              ),
               border: Border(
                 bottom: BorderSide(
-                  color: isMuted ? AppColors.liveRed.withValues(alpha: 0.5) : AppColors.surfaceBorder,
+                  color: isMuted
+                      ? AppColors.liveRed.withValues(alpha: 0.5)
+                      : AppColors.surfaceBorder,
                   width: 1.0,
                 ),
               ),
@@ -139,14 +157,18 @@ class AudioChannelStrip extends StatelessWidget {
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 3,
-                activeTrackColor: isMuted ? AppColors.textMuted : AppColors.accentCyan,
+                activeTrackColor: isMuted
+                    ? AppColors.textMuted
+                    : AppColors.accentCyan,
                 inactiveTrackColor: AppColors.surfaceElevated,
-                thumbColor: isMuted ? AppColors.textMuted : AppColors.textPrimary,
+                thumbColor: isMuted
+                    ? AppColors.textMuted
+                    : AppColors.textPrimary,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
                 overlayColor: AppColors.accentCyan.withValues(alpha: 0.2),
               ),
-              child: Slider(
+              child: Slider.adaptive(
                 value: source.volumeMul.clamp(0.0, 1.0),
                 min: 0.0,
                 max: 1.0,
@@ -169,16 +191,22 @@ class AudioChannelStrip extends StatelessWidget {
                 margin: const EdgeInsets.fromLTRB(6, 0, 6, 6),
                 height: 28,
                 decoration: BoxDecoration(
-                  color: isMuted ? AppColors.liveRed : AppColors.surfaceElevated,
+                  color: isMuted
+                      ? AppColors.liveRed
+                      : AppColors.surfaceElevated,
                   borderRadius: BorderRadius.circular(5),
                   border: Border.all(
-                    color: isMuted ? AppColors.liveRed : AppColors.surfaceBorder,
+                    color: isMuted
+                        ? AppColors.liveRed
+                        : AppColors.surfaceBorder,
                     width: 1.0,
                   ),
                 ),
                 child: Center(
                   child: Icon(
-                    isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                    isMuted
+                        ? Icons.volume_off_rounded
+                        : Icons.volume_up_rounded,
                     color: isMuted ? Colors.white : AppColors.textSecondary,
                     size: 14,
                   ),
@@ -206,9 +234,7 @@ class _DbScale extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: 22,
-      child: CustomPaint(
-        painter: _DbScalePainter(ticks: _ticks),
-      ),
+      child: CustomPaint(painter: _DbScalePainter(ticks: _ticks)),
     );
   }
 }
@@ -262,14 +288,17 @@ class _DbScalePainter extends CustomPainter {
 /// Single vertical VU bar with green→yellow→red color zones and peak hold line.
 class _VerticalVuBar extends StatelessWidget {
   final double level; // 0.0–1.0
-  final double peak;  // 0.0–1.0
+  final double peak; // 0.0–1.0
 
   const _VerticalVuBar({required this.level, required this.peak});
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: _VerticalVuPainter(level: level.clamp(0.0, 1.0), peak: peak.clamp(0.0, 1.0)),
+      painter: _VerticalVuPainter(
+        level: level.clamp(0.0, 1.0),
+        peak: peak.clamp(0.0, 1.0),
+      ),
     );
   }
 }
@@ -303,8 +332,9 @@ class _VerticalVuPainter extends CustomPainter {
     //  0.85–0.95 (-9 dB to -3 dB)    → yellow
     //  0.95–1.00 (-3 dB to  0 dB)    → red
     // These exactly match OBS Studio's VU meter color zones.
-    final greenStop = size.height * (1.0 - 0.85);   // y from top where green ends
-    final yellowStop = size.height * (1.0 - 0.95);  // y from top where yellow ends
+    final greenStop = size.height * (1.0 - 0.85); // y from top where green ends
+    final yellowStop =
+        size.height * (1.0 - 0.95); // y from top where yellow ends
 
     // Green fill
     if (fillTop < size.height) {

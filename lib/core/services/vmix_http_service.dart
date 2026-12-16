@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../../models/connection_state.dart';
@@ -9,6 +10,7 @@ import '../../models/obs_audio_source.dart';
 import '../../models/obs_scene.dart';
 import '../../models/obs_stats.dart';
 import 'broadcast_service.dart';
+import 'cloudflare_credentials_service.dart';
 
 /// vMix Web Controller HTTP API Service.
 /// Communicates with vMix on port 8088 via `http://<host>:8088/api/`
@@ -23,6 +25,8 @@ class VmixHttpService implements BroadcastService {
   String? _host;
   int? _port;
   String? _password;
+  Map<String, String> _accessHeaders = const {};
+  String? _connectionError;
   bool _userExplicitlyDisconnected = false;
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
@@ -66,19 +70,28 @@ class VmixHttpService implements BroadcastService {
     required String host,
     required int port,
     String? password,
+    Map<String, String> accessHeaders = const {},
     HttpClient? httpClient,
   }) async {
-    _userExplicitlyDisconnected = false;
     _reconnectTimer?.cancel();
     disconnect(notify: false);
+    _userExplicitlyDisconnected = false;
     _host = host;
     _port = port;
     _password = password;
+    _accessHeaders = Map.of(accessHeaders);
+    _connectionError = null;
     _updateStatus(ObsConnectionStatus.connecting);
 
-    _httpClient = httpClient ?? (HttpClient()..connectionTimeout = const Duration(seconds: 5));
+    _httpClient =
+        httpClient ??
+        (HttpClient()..connectionTimeout = const Duration(seconds: 5));
 
     try {
+      validateAccessHeaders(
+        connectionUri(host, port, StreamingSoftware.vmix),
+        accessHeaders,
+      );
       final success = await _fetchStatus();
       if (success) {
         _reconnectAttempts = 0;
@@ -88,14 +101,18 @@ class VmixHttpService implements BroadcastService {
       } else {
         _updateStatus(
           ObsConnectionStatus.error,
-          error: 'Failed to communicate with vMix Web Controller at $host:$port',
+          error:
+              _connectionError ??
+              'Cannot reach vMix. Check the server and tunnel settings.',
         );
         _scheduleReconnect();
       }
     } catch (e) {
       _updateStatus(
         ObsConnectionStatus.error,
-        error: 'Cannot reach vMix on $host:$port. Ensure Web Controller is enabled in vMix settings.',
+        error: e is FormatException
+            ? e.message
+            : 'Cannot reach vMix. Check the server and tunnel settings.',
       );
       _scheduleReconnect();
     }
@@ -108,13 +125,21 @@ class VmixHttpService implements BroadcastService {
       final success = await _fetchStatus();
       if (!success) {
         _consecutivePollErrors++;
-        if (_consecutivePollErrors >= 3 && _status == ObsConnectionStatus.connected) {
-          _updateStatus(ObsConnectionStatus.disconnected, error: 'Lost connection to vMix Web Controller');
+        if (_consecutivePollErrors >= 3 &&
+            (_status == ObsConnectionStatus.connected ||
+                _status == ObsConnectionStatus.error)) {
+          _updateStatus(
+            ObsConnectionStatus.disconnected,
+            error: _connectionError ?? 'Lost connection to vMix Web Controller',
+          );
           _pollTimer?.cancel();
           _scheduleReconnect();
         }
       } else {
         _consecutivePollErrors = 0;
+        if (_status == ObsConnectionStatus.error) {
+          _updateStatus(ObsConnectionStatus.connected);
+        }
       }
     });
   }
@@ -123,38 +148,83 @@ class VmixHttpService implements BroadcastService {
     if (_host == null || _port == null || _httpClient == null) return false;
 
     try {
-      final uri = Uri.parse('http://$_host:$_port/api/');
-      final request = await _httpClient!.getUrl(uri);
-      final response = await request.close().timeout(const Duration(seconds: 4));
+      final request = await _apiRequest();
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
 
       if (response.statusCode == 200) {
         final xmlBody = await response.transform(utf8.decoder).join();
+        if (!RegExp(r'<vmix(?:\s|>)').hasMatch(xmlBody)) {
+          _connectionError = 'Unexpected server response. Check the vMix hostname and Access policy.';
+          return false;
+        }
         _parseVmixXml(xmlBody);
+        _connectionError = null;
         return true;
       }
+      _connectionError = _responseError(response.statusCode);
+      await response.drain<void>();
       return false;
     } catch (e) {
-      debugPrint('vMix poll error: $e');
+      _connectionError =
+          'Cannot reach vMix. Check the server and tunnel settings.';
       return false;
     }
   }
 
+  Future<HttpClientRequest> _apiRequest([Map<String, String>? query]) async {
+    final uri = connectionUri(
+      _host!,
+      _port!,
+      StreamingSoftware.vmix,
+    ).replace(path: '/api/', queryParameters: query);
+    final request = await _httpClient!.getUrl(uri);
+    request.followRedirects = false;
+    _accessHeaders.forEach((name, value) => request.headers.set(name, value));
+    return request;
+  }
+
+  String _responseError(int status) {
+    if (status == 401 || status == 403 || (status >= 300 && status < 400)) {
+      return 'Access rejected. Check Cloudflare Access credentials and the Service Auth policy.';
+    }
+    if (status >= 500) {
+      return 'Tunnel or vMix unavailable. Check cloudflared and vMix on the computer.';
+    }
+    return 'vMix request failed (HTTP $status).';
+  }
+
   void _parseVmixXml(String xml) {
     // 1. Extract active and preview input numbers
-    final activeMatch = RegExp(r'<active>(\d+)<\/active>', caseSensitive: false).firstMatch(xml);
-    final previewMatch = RegExp(r'<preview>(\d+)<\/preview>', caseSensitive: false).firstMatch(xml);
+    final activeMatch = RegExp(
+      r'<active>(\d+)<\/active>',
+      caseSensitive: false,
+    ).firstMatch(xml);
+    final previewMatch = RegExp(
+      r'<preview>(\d+)<\/preview>',
+      caseSensitive: false,
+    ).firstMatch(xml);
     final activeNum = activeMatch?.group(1) ?? '1';
     final previewNum = previewMatch?.group(1) ?? '2';
 
     // 2. Extract streaming & recording flags
-    final streamingMatch = RegExp(r'<streaming>(True|False)<\/streaming>', caseSensitive: false).firstMatch(xml);
-    final recordingMatch = RegExp(r'<recording>(True|False)<\/recording>', caseSensitive: false).firstMatch(xml);
+    final streamingMatch = RegExp(
+      r'<streaming>(True|False)<\/streaming>',
+      caseSensitive: false,
+    ).firstMatch(xml);
+    final recordingMatch = RegExp(
+      r'<recording>(True|False)<\/recording>',
+      caseSensitive: false,
+    ).firstMatch(xml);
     final isStreaming = streamingMatch?.group(1)?.toLowerCase() == 'true';
     final isRecording = recordingMatch?.group(1)?.toLowerCase() == 'true';
 
     // 3. Extract inputs
-    final inputMatches = RegExp(r'<input\s+([^>]+)>(.*?)<\/input>|<input\s+([^>]+)\/>', caseSensitive: false)
-        .allMatches(xml);
+    final inputMatches = RegExp(
+      r'<input\s+([^>]+)>(.*?)<\/input>|<input\s+([^>]+)\/>',
+      caseSensitive: false,
+    ).allMatches(xml);
 
     final List<ObsScene> newScenes = [];
     final List<ObsAudioSource> newAudio = [];
@@ -167,7 +237,9 @@ class VmixHttpService implements BroadcastService {
       final body = match.group(2) ?? '';
 
       final number = _extractAttr(attrs, 'number') ?? '${idx + 1}';
-      final title = _extractAttr(attrs, 'title') ?? (body.isNotEmpty ? body : 'Input $number');
+      final title =
+          _extractAttr(attrs, 'title') ??
+          (body.isNotEmpty ? body : 'Input $number');
       final type = _extractAttr(attrs, 'type') ?? 'Input';
       final isProg = number == activeNum;
       final isPrev = number == previewNum;
@@ -198,13 +270,18 @@ class VmixHttpService implements BroadcastService {
       final m1Attr = _extractAttr(attrs, 'meterF1');
       final m2Attr = _extractAttr(attrs, 'meterF2');
 
-      if (volAttr != null || m1Attr != null || type.toLowerCase().contains('audio') || type.toLowerCase().contains('camera')) {
+      if (volAttr != null ||
+          m1Attr != null ||
+          type.toLowerCase().contains('audio') ||
+          type.toLowerCase().contains('camera')) {
         final volVal = double.tryParse(volAttr ?? '100') ?? 100.0;
         final volMul = (volVal / 100.0).clamp(0.0, 1.0);
         final isMuted = mutedAttr?.toLowerCase() == 'true';
         final m1 = (double.tryParse(m1Attr ?? '0.0') ?? 0.0).clamp(0.0, 1.0);
         final m2 = (double.tryParse(m2Attr ?? '0.0') ?? 0.0).clamp(0.0, 1.0);
-        final db = volMul > 0 ? (20 * math.log(volMul) / math.ln10).clamp(-60.0, 0.0) : -60.0;
+        final db = volMul > 0
+            ? (20 * math.log(volMul) / math.ln10).clamp(-60.0, 0.0)
+            : -60.0;
 
         newAudio.add(
           ObsAudioSource(
@@ -223,8 +300,12 @@ class VmixHttpService implements BroadcastService {
       idx++;
     }
 
-    _activeProgram = programTitle.isNotEmpty ? programTitle : 'Input $activeNum';
-    _activePreview = previewTitle.isNotEmpty ? previewTitle : 'Input $previewNum';
+    _activeProgram = programTitle.isNotEmpty
+        ? programTitle
+        : 'Input $activeNum';
+    _activePreview = previewTitle.isNotEmpty
+        ? previewTitle
+        : 'Input $previewNum';
     _currentScenes = newScenes;
     _currentAudioSources = newAudio;
 
@@ -234,7 +315,6 @@ class VmixHttpService implements BroadcastService {
       currentProgramScene: _activeProgram,
       currentPreviewScene: _activePreview,
       studioModeEnabled: true,
-      activeFps: 30.0,
     );
 
     onStatsUpdated?.call(_currentStats);
@@ -247,7 +327,10 @@ class VmixHttpService implements BroadcastService {
     return m?.group(1);
   }
 
-  Future<void> _sendFunction(String function, [Map<String, String>? params]) async {
+  Future<void> _sendFunction(
+    String function, [
+    Map<String, String>? params,
+  ]) async {
     if (_host == null || _port == null || _httpClient == null) return;
 
     try {
@@ -255,15 +338,26 @@ class VmixHttpService implements BroadcastService {
       if (params != null) {
         queryParams.addAll(params);
       }
-      final uri = Uri.http('$_host:$_port', '/api/', queryParams);
-      final request = await _httpClient!.getUrl(uri);
-      final response = await request.close().timeout(const Duration(seconds: 3));
+      final request = await _apiRequest(queryParams);
+      final response = await request.close().timeout(
+        const Duration(seconds: 3),
+      );
       await response.drain();
+      if (response.statusCode != 200) {
+        _updateStatus(
+          ObsConnectionStatus.error,
+          error: _responseError(response.statusCode),
+        );
+        return;
+      }
 
       // Refresh immediately after action
       _fetchStatus();
     } catch (e) {
-      debugPrint('vMix sendFunction error ($function): $e');
+      _updateStatus(
+        ObsConnectionStatus.error,
+        error: 'vMix command failed. Check your connection.',
+      );
     }
   }
 
@@ -315,7 +409,10 @@ class VmixHttpService implements BroadcastService {
   Future<void> setInputVolume(String inputName, double volumeMul) async {
     final inputId = _findInputId(inputName);
     final val100 = (volumeMul * 100).round().clamp(0, 100);
-    await _sendFunction('SetVolume', {'Input': inputId, 'Value': val100.toString()});
+    await _sendFunction('SetVolume', {
+      'Input': inputId,
+      'Value': val100.toString(),
+    });
   }
 
   @override
@@ -382,7 +479,9 @@ class VmixHttpService implements BroadcastService {
     _reconnectTimer?.cancel();
     final delay = math.min(10, 2 * (1 << math.min(_reconnectAttempts, 2)));
     _reconnectAttempts++;
-    debugPrint('vMix auto-reconnect scheduled in $delay s (attempt $_reconnectAttempts)...');
+    debugPrint(
+      'vMix auto-reconnect scheduled in $delay s (attempt $_reconnectAttempts)...',
+    );
     _reconnectTimer = Timer(Duration(seconds: delay), () {
       if (!_userExplicitlyDisconnected &&
           _status != ObsConnectionStatus.connected &&
@@ -391,6 +490,7 @@ class VmixHttpService implements BroadcastService {
           host: _host!,
           port: _port!,
           password: _password,
+          accessHeaders: _accessHeaders,
         );
       }
     });

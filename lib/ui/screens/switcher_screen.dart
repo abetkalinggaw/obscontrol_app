@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptics.dart';
 import '../../models/connection_state.dart';
@@ -41,8 +42,9 @@ class SwitcherScreen extends ConsumerWidget {
         bottomInset: insets.bottomInset,
         icon: Icons.wifi_off_rounded,
         title: 'Not Connected',
-        subtitle: 'Connect to your OBS Studio, Streamlabs, or vMix setup '
-            'on your local Wi-Fi to start switching.',
+        subtitle:
+            'Connect to your OBS Studio, Streamlabs, or vMix setup '
+            'over local Wi-Fi or a Cloudflare tunnel.',
         onConnect: () {
           Haptics.medium();
           QuickConnectSheet.show(context);
@@ -83,18 +85,17 @@ class SwitcherScreen extends ConsumerWidget {
 
             // Fixed constant top section height:
             // Does NOT jump when switching between 4 and 8 scene grid!
-            final fixedMasterHeight =
-                (availableHeight * 0.25).clamp(118.0, 148.0);
+            final fixedMasterHeight = (availableHeight * 0.25).clamp(
+              118.0,
+              148.0,
+            );
 
             return Container(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(5),
-                border: Border.all(
-                  color: AppColors.surfaceBorder,
-                  width: 1.0,
-                ),
+                border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
               ),
               child: Column(
                 children: [
@@ -127,9 +128,7 @@ class SwitcherScreen extends ConsumerWidget {
                   ),
 
                   // ── Flat Structural Divider ─────────────────────────
-                  _buildSectionDivider(
-                    isLocked: scenesState.isLocked,
-                  ),
+                  _buildSectionDivider(isLocked: scenesState.isLocked),
 
                   const SizedBox(height: 4),
 
@@ -354,7 +353,11 @@ class SwitcherScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildStudioToggleButton(WidgetRef ref, bool studioModeEnabled, {bool showLabel = false}) {
+  Widget _buildStudioToggleButton(
+    WidgetRef ref,
+    bool studioModeEnabled, {
+    bool showLabel = false,
+  }) {
     return Tooltip(
       message: studioModeEnabled
           ? 'Studio Mode Enabled (tap to disable)'
@@ -410,9 +413,15 @@ class SwitcherScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildMultiviewLockButton(WidgetRef ref, bool isLocked, {bool showLabel = false}) {
+  Widget _buildMultiviewLockButton(
+    WidgetRef ref,
+    bool isLocked, {
+    bool showLabel = false,
+  }) {
     return Tooltip(
-      message: isLocked ? 'Multiview Locked (tap to unlock)' : 'Multiview Unlocked (tap to lock)',
+      message: isLocked
+          ? 'Multiview Locked (tap to unlock)'
+          : 'Multiview Unlocked (tap to lock)',
       child: InkWell(
         onTap: () {
           Haptics.medium();
@@ -449,7 +458,9 @@ class SwitcherScreen extends ConsumerWidget {
                     fontSize: 8.5,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.6,
-                    color: isLocked ? AppColors.previewAmber : AppColors.textMuted,
+                    color: isLocked
+                        ? AppColors.previewAmber
+                        : AppColors.textMuted,
                   ),
                 ),
               ],
@@ -478,8 +489,7 @@ class SwitcherScreen extends ConsumerWidget {
           child: AspectRatio(
             aspectRatio: 16 / 9,
             child: ScenePreviewBox(
-              sceneName:
-                  programScene.isNotEmpty ? programScene : 'No Program',
+              sceneName: programScene.isNotEmpty ? programScene : 'No Program',
               isProgram: true,
               isPreview: false,
               thumbnailBase64: programThumbnail,
@@ -555,10 +565,7 @@ class SwitcherScreen extends ConsumerWidget {
       child: Row(
         children: [
           Expanded(
-            child: Container(
-              height: 1.0,
-              color: AppColors.surfaceBorder,
-            ),
+            child: Container(height: 1.0, color: AppColors.surfaceBorder),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -569,7 +576,9 @@ class SwitcherScreen extends ConsumerWidget {
                   width: 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: isLocked ? AppColors.previewAmber : AppColors.accentCyan,
+                    color: isLocked
+                        ? AppColors.previewAmber
+                        : AppColors.accentCyan,
                     borderRadius: BorderRadius.circular(1),
                   ),
                 ),
@@ -580,21 +589,19 @@ class SwitcherScreen extends ConsumerWidget {
                     fontSize: 8.5,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 1.5,
-                    color: isLocked ? AppColors.previewAmber : AppColors.textSecondary,
+                    color: isLocked
+                        ? AppColors.previewAmber
+                        : AppColors.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
           Expanded(
-            child: Container(
-              height: 1.0,
-              color: AppColors.surfaceBorder,
-            ),
+            child: Container(height: 1.0, color: AppColors.surfaceBorder),
           ),
         ],
       ),
     );
   }
 }
-

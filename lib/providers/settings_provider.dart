@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+
 import '../core/services/storage_service.dart';
+import '../core/services/cloudflare_credentials_service.dart';
 import '../core/utils/haptics.dart';
 import '../models/connection_state.dart';
 
@@ -74,8 +76,11 @@ class SettingsNotifier extends Notifier<SettingsState> {
     return SettingsState(
       profiles: storage.loadProfiles(),
       recentDevices: storage.loadRecentDevices(),
-      activeProfileId: storage.getActiveProfileId() ??
-          (storage.loadProfiles().isNotEmpty ? storage.loadProfiles().first.id : 'default'),
+      activeProfileId:
+          storage.getActiveProfileId() ??
+          (storage.loadProfiles().isNotEmpty
+              ? storage.loadProfiles().first.id
+              : 'default'),
       hapticsEnabled: storage.getHapticsEnabled(),
       autoReconnect: storage.getAutoReconnect(),
       keepScreenOn: keepScreenOn,
@@ -83,6 +88,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 
   Future<void> saveProfile(ObsConnectionProfile profile) async {
+    final previous = state.profiles;
     final list = List<ObsConnectionProfile>.from(state.profiles);
     final idx = list.indexWhere((p) => p.id == profile.id);
     if (idx != -1) {
@@ -92,19 +98,23 @@ class SettingsNotifier extends Notifier<SettingsState> {
     }
     await _storage.saveProfiles(list);
     state = state.copyWith(profiles: list);
+    await _removeUnusedCredentials(previous);
   }
 
   Future<void> deleteProfile(String profileId) async {
+    final previous = state.profiles;
     final list = state.profiles.where((p) => p.id != profileId).toList();
     if (list.isEmpty) {
-      list.add(ObsConnectionProfile(
-        id: 'default',
-        name: 'Main Studio PC',
-        host: '192.168.1.100',
-        port: 4455,
-        password: '',
-        lastUsed: DateTime.now(),
-      ));
+      list.add(
+        ObsConnectionProfile(
+          id: 'default',
+          name: 'Main Studio PC',
+          host: '192.168.1.100',
+          port: 4455,
+          password: '',
+          lastUsed: DateTime.now(),
+        ),
+      );
     }
     await _storage.saveProfiles(list);
     final newActive = list.any((p) => p.id == state.activeProfileId)
@@ -112,6 +122,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
         : list.first.id;
     state = state.copyWith(profiles: list, activeProfileId: newActive);
     await _storage.setActiveProfileId(newActive);
+    await _removeUnusedCredentials(previous);
   }
 
   Future<void> setActiveProfile(String profileId) async {
@@ -126,6 +137,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
     required StreamingSoftware software,
     String? name,
   }) async {
+    final previous = state.profiles;
     final list = List<ObsConnectionProfile>.from(state.profiles);
 
     // Check if an existing profile matches this host, port, and software
@@ -172,9 +184,11 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
     await _storage.saveProfiles(list);
     state = state.copyWith(profiles: list);
+    await _removeUnusedCredentials(previous);
   }
 
   Future<void> addRecentDevice(ObsConnectionProfile device) async {
+    final previous = state.recentDevices;
     final list = List<ObsConnectionProfile>.from(state.recentDevices);
     list.removeWhere((p) => p.host == device.host && p.port == device.port);
     list.insert(0, device);
@@ -183,17 +197,45 @@ class SettingsNotifier extends Notifier<SettingsState> {
     }
     await _storage.saveRecentDevices(list);
     state = state.copyWith(recentDevices: list);
+    await _removeUnusedCredentials(previous);
   }
 
   Future<void> removeRecentDevice(String id) async {
+    final previous = state.recentDevices;
     final list = state.recentDevices.where((p) => p.id != id).toList();
     await _storage.saveRecentDevices(list);
     state = state.copyWith(recentDevices: list);
+    await _removeUnusedCredentials(previous);
   }
 
   Future<void> clearRecentDevices() async {
+    final previous = state.recentDevices;
     await _storage.saveRecentDevices([]);
     state = state.copyWith(recentDevices: []);
+    await _removeUnusedCredentials(previous);
+  }
+
+  Future<void> _removeUnusedCredentials(
+    List<ObsConnectionProfile> previous,
+  ) async {
+    String? key(ObsConnectionProfile profile) {
+      if (!isCloudflareHost(profile.host)) return null;
+      try {
+        return cloudflareCredentialKey(profile.host, profile.software);
+      } on FormatException {
+        return null;
+      }
+    }
+
+    final retained = [
+      ...state.profiles,
+      ...state.recentDevices,
+    ].map(key).toSet();
+    for (final obsolete in previous.map(key).whereType<String>().toSet()) {
+      if (!retained.contains(obsolete)) {
+        await ref.read(cloudflareCredentialsProvider).delete(obsolete);
+      }
+    }
   }
 
   Future<void> setHapticsEnabled(bool enabled) async {
@@ -224,4 +266,6 @@ final storageServiceProvider = Provider<StorageService>((ref) {
   throw UnimplementedError('Initialize storageServiceProvider in main');
 });
 
-final settingsProvider = NotifierProvider<SettingsNotifier, SettingsState>(SettingsNotifier.new);
+final settingsProvider = NotifierProvider<SettingsNotifier, SettingsState>(
+  SettingsNotifier.new,
+);

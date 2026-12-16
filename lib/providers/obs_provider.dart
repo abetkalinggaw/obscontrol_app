@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/services/broadcast_service.dart';
+import '../core/services/cloudflare_credentials_service.dart';
 import '../core/services/obs_websocket_service.dart';
 import '../core/services/vmix_http_service.dart';
 import '../models/connection_state.dart';
@@ -7,6 +9,10 @@ import '../models/obs_stats.dart';
 import 'settings_provider.dart';
 
 class ObsConnectionState {
+  String get addressLabel => currentHost.contains('://')
+      ? currentHost
+      : '${currentHost.isEmpty ? '127.0.0.1' : currentHost}:$currentPort';
+
   final ObsConnectionStatus status;
   final String? errorMessage;
   final ObsStats stats;
@@ -47,12 +53,15 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
   VmixHttpService get _vmixService => ref.read(vmixHttpServiceProvider);
 
   String _lastPassword = '';
+  int _connectionGeneration = 0;
   bool _userExplicitlyDisconnected = false;
 
   bool get userExplicitlyDisconnected => _userExplicitlyDisconnected;
 
   BroadcastService get activeService =>
-      state.currentSoftware == StreamingSoftware.vmix ? _vmixService : _obsService;
+      state.currentSoftware == StreamingSoftware.vmix
+      ? _vmixService
+      : _obsService;
 
   @override
   ObsConnectionState build() {
@@ -69,14 +78,23 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
 
     obsService.onStatusChanged = (status, error) {
       if (state.currentSoftware != StreamingSoftware.vmix) {
-        state = state.copyWith(status: status, errorMessage: error);
-        if (status == ObsConnectionStatus.connected && state.currentHost.isNotEmpty) {
-          ref.read(settingsProvider.notifier).updateActiveProfileConnection(
-            host: state.currentHost,
-            port: state.currentPort,
-            password: _lastPassword,
-            software: state.currentSoftware,
-          );
+        state = state.copyWith(
+          status: status,
+          errorMessage: error,
+          stats: status == ObsConnectionStatus.connected
+              ? state.stats
+              : const ObsStats(),
+        );
+        if (status == ObsConnectionStatus.connected &&
+            state.currentHost.isNotEmpty) {
+          ref
+              .read(settingsProvider.notifier)
+              .updateActiveProfileConnection(
+                host: state.currentHost,
+                port: state.currentPort,
+                password: _lastPassword,
+                software: state.currentSoftware,
+              );
         }
       }
     };
@@ -88,14 +106,23 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
 
     vmixService.onStatusChanged = (status, error) {
       if (state.currentSoftware == StreamingSoftware.vmix) {
-        state = state.copyWith(status: status, errorMessage: error);
-        if (status == ObsConnectionStatus.connected && state.currentHost.isNotEmpty) {
-          ref.read(settingsProvider.notifier).updateActiveProfileConnection(
-            host: state.currentHost,
-            port: state.currentPort,
-            password: _lastPassword,
-            software: StreamingSoftware.vmix,
-          );
+        state = state.copyWith(
+          status: status,
+          errorMessage: error,
+          stats: status == ObsConnectionStatus.connected
+              ? state.stats
+              : const ObsStats(),
+        );
+        if (status == ObsConnectionStatus.connected &&
+            state.currentHost.isNotEmpty) {
+          ref
+              .read(settingsProvider.notifier)
+              .updateActiveProfileConnection(
+                host: state.currentHost,
+                port: state.currentPort,
+                password: _lastPassword,
+                software: StreamingSoftware.vmix,
+              );
         }
       }
     };
@@ -130,8 +157,10 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
     _userExplicitlyDisconnected = false;
     _lastPassword = password;
     disconnect();
-    _userExplicitlyDisconnected = false; // Reset after disconnect() sets it to true
+    _userExplicitlyDisconnected =
+        false; // Reset after disconnect() sets it to true
 
+    final generation = _connectionGeneration;
     final autoReconnect = ref.read(settingsProvider).autoReconnect;
     _obsService.autoReconnect = autoReconnect;
     _vmixService.autoReconnect = autoReconnect;
@@ -143,38 +172,81 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
       status: ObsConnectionStatus.connecting,
     );
 
-    ref.read(settingsProvider.notifier).addRecentDevice(
-      ObsConnectionProfile(
-        id: 'recent_${host}_$port',
-        name: name ?? (host == '127.0.0.1' || host == 'localhost' ? 'Local Studio' : '${software.shortName} ($host)'),
-        host: host,
-        port: port,
-        password: password,
-        software: software,
-        lastUsed: DateTime.now(),
-      ),
-    );
+    Map<String, String> accessHeaders = const {};
+    try {
+      final uri = connectionUri(host, port, software);
+      if (isCloudflareHost(host) && !isQuickTunnelUri(uri)) {
+        accessHeaders = await ref
+            .read(cloudflareCredentialsProvider)
+            .read(cloudflareCredentialKey(host, software));
+      }
+      validateAccessHeaders(uri, accessHeaders, password: password);
+    } catch (error) {
+      if (generation == _connectionGeneration) {
+        state = state.copyWith(
+          status: ObsConnectionStatus.error,
+          errorMessage: error is FormatException ? error.message : 'Cannot read secure credentials. Open connection settings and enter them again.',
+        );
+      }
+      return;
+    }
+    if (generation != _connectionGeneration) return;
 
+    try {
+      await ref
+          .read(settingsProvider.notifier)
+          .addRecentDevice(
+            ObsConnectionProfile(
+              id: 'recent_${host}_$port',
+              name:
+                  name ??
+                  (host == '127.0.0.1' || host == 'localhost'
+                      ? 'Local Studio'
+                      : '${software.shortName} ($host)'),
+              host: host,
+              port: port,
+              password: password,
+              software: software,
+              lastUsed: DateTime.now(),
+            ),
+          );
+    } catch (_) {
+      if (generation == _connectionGeneration) {
+        state = state.copyWith(
+          status: ObsConnectionStatus.error,
+          errorMessage: 'Cannot save connection history. Please try again.',
+        );
+      }
+      return;
+    }
+
+    if (generation != _connectionGeneration) return;
     if (software == StreamingSoftware.vmix) {
       await _vmixService.connect(
         host: host,
         port: port,
         password: password,
+        accessHeaders: accessHeaders,
       );
     } else {
       await _obsService.connect(
         host: host,
         port: port,
         password: password,
+        accessHeaders: accessHeaders,
       );
     }
   }
 
   void disconnect() {
+    _connectionGeneration++;
     _userExplicitlyDisconnected = true;
     _obsService.disconnect();
     _vmixService.disconnect();
-    state = state.copyWith(status: ObsConnectionStatus.disconnected);
+    state = state.copyWith(
+      status: ObsConnectionStatus.disconnected,
+      stats: const ObsStats(),
+    );
   }
 
   /// Testing helper to set mock state without demo timers
@@ -231,4 +303,6 @@ final broadcastServiceProvider = Provider<BroadcastService>((ref) {
   return ref.watch(obsWebSocketServiceProvider);
 });
 
-final obsProvider = NotifierProvider<ObsNotifier, ObsConnectionState>(ObsNotifier.new);
+final obsProvider = NotifierProvider<ObsNotifier, ObsConnectionState>(
+  ObsNotifier.new,
+);

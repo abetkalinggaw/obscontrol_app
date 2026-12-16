@@ -908,16 +908,15 @@ class _TransitionDurationModalState extends State<_TransitionDurationModal> {
         left: 20,
         right: 20,
         top: 16,
-        bottom: viewInsetsBottom > 0 ? viewInsetsBottom + 16 : paddingBottom + 24,
+        bottom: viewInsetsBottom > 0
+            ? viewInsetsBottom + 16
+            : paddingBottom + 24,
       ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
         border: Border(
-          top: BorderSide(
-            color: AppColors.surfaceBorderActive,
-            width: 1.0,
-          ),
+          top: BorderSide(color: AppColors.surfaceBorderActive, width: 1.0),
         ),
       ),
       child: SingleChildScrollView(
@@ -1041,10 +1040,7 @@ class _TransitionDurationModalState extends State<_TransitionDurationModal> {
               decoration: BoxDecoration(
                 color: AppColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(5),
-                border: Border.all(
-                  color: AppColors.surfaceBorder,
-                  width: 1.0,
-                ),
+                border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
               ),
               child: Center(
                 child: Wrap(
@@ -1085,8 +1081,9 @@ class _TransitionDurationModalState extends State<_TransitionDurationModal> {
                           '${preset}ms',
                           style: TextStyle(
                             fontSize: 11.5,
-                            fontWeight:
-                                isSelected ? FontWeight.w800 : FontWeight.w600,
+                            fontWeight: isSelected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
                             color: isSelected
                                 ? AppColors.accentCyan
                                 : AppColors.textSecondary,
@@ -1118,10 +1115,7 @@ class _TransitionDurationModalState extends State<_TransitionDurationModal> {
               decoration: BoxDecoration(
                 color: AppColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(5),
-                border: Border.all(
-                  color: AppColors.surfaceBorder,
-                  width: 1.0,
-                ),
+                border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
               ),
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
@@ -1136,7 +1130,7 @@ class _TransitionDurationModalState extends State<_TransitionDurationModal> {
                     overlayRadius: 14,
                   ),
                 ),
-                child: Slider(
+                child: Slider.adaptive(
                   value: _duration.clamp(50, 3000).toDouble(),
                   min: 50,
                   max: 3000,

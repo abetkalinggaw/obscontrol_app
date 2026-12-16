@@ -1,14 +1,17 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptics.dart';
 import '../../core/utils/obs_qr_parser.dart';
 import '../../models/connection_state.dart';
 import '../../providers/obs_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../dialogs/quick_connect_sheet.dart';
 
 /// Full-screen Flat Precision QR and Barcode scanner for OBS Studio WebSocket.
 class BarcodeScannerScreen extends ConsumerStatefulWidget {
@@ -16,12 +19,12 @@ class BarcodeScannerScreen extends ConsumerStatefulWidget {
   /// If false, returns the parsed [ObsConnectionData] to the caller via [Navigator.pop].
   final bool autoConnect;
 
-  const BarcodeScannerScreen({
-    super.key,
-    this.autoConnect = true,
-  });
+  const BarcodeScannerScreen({super.key, this.autoConnect = true});
 
-  static Future<ObsConnectionData?> open(BuildContext context, {bool autoConnect = true}) {
+  static Future<ObsConnectionData?> open(
+    BuildContext context, {
+    bool autoConnect = true,
+  }) {
     return Navigator.push<ObsConnectionData>(
       context,
       MaterialPageRoute(
@@ -31,7 +34,8 @@ class BarcodeScannerScreen extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
+  ConsumerState<BarcodeScannerScreen> createState() =>
+      _BarcodeScannerScreenState();
 }
 
 class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
@@ -82,7 +86,8 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
     if (parsed == null) {
       Haptics.light();
       setState(() {
-        _errorMessage = 'Invalid OBS QR Code. Please scan code from OBS Studio.';
+        _errorMessage =
+            'Invalid OBS QR Code. Please scan code from OBS Studio.';
       });
       Future.delayed(const Duration(seconds: 3), () {
         if (mounted) setState(() => _errorMessage = null);
@@ -105,6 +110,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
 
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       isDismissible: false,
       enableDrag: false,
       backgroundColor: AppColors.surface,
@@ -119,7 +125,9 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
               20,
               16,
               20,
-              MediaQuery.of(context).viewInsets.bottom + 20,
+              MediaQuery.viewInsetsOf(context).bottom +
+                  MediaQuery.viewPaddingOf(context).bottom +
+                  20,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -171,7 +179,10 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                   decoration: BoxDecoration(
                     color: AppColors.surfaceElevated,
                     borderRadius: BorderRadius.circular(3),
-                    border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                    border: Border.all(
+                      color: AppColors.surfaceBorder,
+                      width: 1.0,
+                    ),
                   ),
                   child: Column(
                     children: [
@@ -184,7 +195,12 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                         children: [
                           const Text(
                             'PASSWORD',
-                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.5),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textSecondary,
+                              letterSpacing: 0.5,
+                            ),
                           ),
                           Row(
                             mainAxisSize: MainAxisSize.min,
@@ -192,19 +208,33 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                               Text(
                                 data.password.isEmpty
                                     ? 'None (Open)'
-                                    : (obscurePassword ? '••••••••' : data.password),
-                                style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                                    : (obscurePassword
+                                          ? '••••••••'
+                                          : data.password),
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
                               if (data.password.isNotEmpty)
                                 IconButton(
                                   icon: Icon(
-                                    obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                    obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
                                     size: 16,
                                     color: AppColors.textSecondary,
                                   ),
-                                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 24,
+                                    minHeight: 24,
+                                  ),
                                   padding: const EdgeInsets.only(left: 6),
-                                  onPressed: () => setSheetState(() => obscurePassword = !obscurePassword),
+                                  onPressed: () => setSheetState(
+                                    () => obscurePassword = !obscurePassword,
+                                  ),
                                 ),
                             ],
                           ),
@@ -217,7 +247,8 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
 
                 // Save as profile checkbox
                 InkWell(
-                  onTap: () => setSheetState(() => saveAsProfile = !saveAsProfile),
+                  onTap: () =>
+                      setSheetState(() => saveAsProfile = !saveAsProfile),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
@@ -228,15 +259,22 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                           child: Checkbox(
                             value: saveAsProfile,
                             activeColor: AppColors.connectedGreen,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            onChanged: (val) => setSheetState(() => saveAsProfile = val ?? true),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            onChanged: (val) => setSheetState(
+                              () => saveAsProfile = val ?? true,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         const Expanded(
                           child: Text(
                             'Save to Connection Profiles',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
                       ],
@@ -259,23 +297,37 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                         },
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.textSecondary,
-                          side: const BorderSide(color: AppColors.surfaceBorder, width: 1.2),
+                          side: const BorderSide(
+                            color: AppColors.surfaceBorder,
+                            width: 1.2,
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(3),
+                          ),
                         ),
-                        child: const Text('RESCAN', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.8)),
+                        child: const Text(
+                          'RESCAN',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 11,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       flex: 60,
                       child: ElevatedButton(
-                        onPressed: () {
+                        onPressed: () async {
                           Navigator.pop(sheetContext); // Close sheet
 
                           if (saveAsProfile) {
-                            final profileName = data.name ?? 'OBS Studio (${data.host})';
-                            final profileId = 'profile_${DateTime.now().millisecondsSinceEpoch}';
+                            final profileName =
+                                data.name ?? 'OBS Studio (${data.host})';
+                            final profileId =
+                                'profile_${DateTime.now().millisecondsSinceEpoch}';
                             final profile = ObsConnectionProfile(
                               id: profileId,
                               name: profileName,
@@ -284,23 +336,43 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                               password: data.password,
                               lastUsed: DateTime.now(),
                             );
-                            ref.read(settingsProvider.notifier).saveProfile(profile);
-                            ref.read(settingsProvider.notifier).setActiveProfile(profileId);
+                            ref
+                                .read(settingsProvider.notifier)
+                                .saveProfile(profile);
+                            ref
+                                .read(settingsProvider.notifier)
+                                .setActiveProfile(profileId);
                           }
 
-                          if (widget.autoConnect) {
-                            ref.read(obsProvider.notifier).connect(
-                              host: data.host,
-                              port: data.port,
-                              password: data.password,
-                              name: data.name,
+                          if (widget.autoConnect && data.host.contains('://')) {
+                            await QuickConnectSheet.show(
+                              context,
+                              initialConnection: data,
                             );
+                            if (context.mounted && Navigator.canPop(context)) {
+                              Navigator.pop(context, data);
+                            }
+                          } else if (widget.autoConnect) {
+                            ref
+                                .read(obsProvider.notifier)
+                                .connect(
+                                  host: data.host,
+                                  port: data.port,
+                                  password: data.password,
+                                  name: data.name,
+                                );
                             if (mounted && Navigator.canPop(context)) {
-                              Navigator.pop(context, data); // Close scanner screen
+                              Navigator.pop(
+                                context,
+                                data,
+                              ); // Close scanner screen
                             }
                           } else {
                             if (mounted && Navigator.canPop(context)) {
-                              Navigator.pop(context, data); // Return data to caller
+                              Navigator.pop(
+                                context,
+                                data,
+                              ); // Return data to caller
                             }
                           }
                         },
@@ -308,11 +380,17 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                           backgroundColor: AppColors.connectedGreen,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(3),
+                          ),
                         ),
                         child: Text(
                           widget.autoConnect ? 'CONNECT NOW' : 'USE DETAILS',
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.8),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 11,
+                            letterSpacing: 0.8,
+                          ),
                         ),
                       ),
                     ),
@@ -332,11 +410,21 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.5),
+          style: const TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textSecondary,
+            letterSpacing: 0.5,
+          ),
         ),
         Text(
           value,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
         ),
       ],
     );
@@ -347,14 +435,17 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(source: ImageSource.gallery);
-      if (picked == null) return; // user cancelled
+      if (!mounted || picked == null) return;
 
       Haptics.selection();
       final result = await _scannerController.analyzeImage(picked.path);
+      if (!mounted) return;
 
       if (result == null || result.barcodes.isEmpty) {
         if (mounted) {
-          setState(() => _errorMessage = 'No QR code found in the selected image.');
+          setState(
+            () => _errorMessage = 'No QR code found in the selected image.',
+          );
           Future.delayed(const Duration(seconds: 3), () {
             if (mounted) setState(() => _errorMessage = null);
           });
@@ -401,6 +492,20 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
             child: MobileScanner(
               controller: _scannerController,
               onDetect: _onDetect,
+              errorBuilder: (context, error) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    error.errorCode == MobileScannerErrorCode.permissionDenied
+                        ? (Theme.of(context).platform == TargetPlatform.iOS
+                              ? 'Allow camera access for MULMEDMUMED in iOS Settings, or select a QR image from your photo library below.'
+                              : 'Allow camera access in your device settings, or select a QR image from your gallery below.')
+                        : 'Camera unavailable. You can select a saved QR image below.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ),
             ),
           ),
 
@@ -439,13 +544,23 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
               decoration: BoxDecoration(
                 color: AppColors.surface.withValues(alpha: 0.85),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: AppColors.surfaceBorderBold, width: 1.0),
+                border: Border.all(
+                  color: AppColors.surfaceBorderBold,
+                  width: 1.0,
+                ),
               ),
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded, size: 20, color: AppColors.textPrimary),
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      size: 20,
+                      color: AppColors.textPrimary,
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
                     padding: EdgeInsets.zero,
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -463,11 +578,18 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                   ),
                   IconButton(
                     icon: Icon(
-                      _torchOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                      _torchOn
+                          ? Icons.flash_on_rounded
+                          : Icons.flash_off_rounded,
                       size: 20,
-                      color: _torchOn ? AppColors.previewAmber : AppColors.textSecondary,
+                      color: _torchOn
+                          ? AppColors.previewAmber
+                          : AppColors.textSecondary,
                     ),
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
                     padding: EdgeInsets.zero,
                     onPressed: () async {
                       Haptics.selection();
@@ -477,8 +599,15 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                   ),
                   const SizedBox(width: 4),
                   IconButton(
-                    icon: const Icon(Icons.flip_camera_ios_rounded, size: 20, color: AppColors.textSecondary),
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    icon: const Icon(
+                      Icons.flip_camera_ios_rounded,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
                     padding: EdgeInsets.zero,
                     onPressed: () {
                       Haptics.selection();
@@ -497,19 +626,30 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
               left: 20,
               right: 20,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.liveRed,
                   borderRadius: BorderRadius.circular(3),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: Colors.white, size: 18),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -526,11 +666,17 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surface.withValues(alpha: 0.90),
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                    border: Border.all(
+                      color: AppColors.surfaceBorder,
+                      width: 1.0,
+                    ),
                   ),
                   child: const Column(
                     children: [
@@ -547,7 +693,10 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                       Text(
                         'OBS Studio: Tools → WebSocket Server Settings → Show Connect Info',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -557,17 +706,32 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: _pickFromGallery,
-                    icon: const Icon(Icons.photo_library_outlined, size: 16, color: AppColors.accentCyan),
+                    icon: const Icon(
+                      Icons.photo_library_outlined,
+                      size: 16,
+                      color: AppColors.accentCyan,
+                    ),
                     label: const Text(
                       'SELECT FROM GALLERY',
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: AppColors.surface.withValues(alpha: 0.85),
+                      backgroundColor: AppColors.surface.withValues(
+                        alpha: 0.85,
+                      ),
                       foregroundColor: AppColors.accentCyan,
-                      side: const BorderSide(color: AppColors.surfaceBorder, width: 1.0),
+                      side: const BorderSide(
+                        color: AppColors.surfaceBorder,
+                        width: 1.0,
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
                   ),
                 ),
@@ -592,7 +756,8 @@ class _ViewfinderOverlayPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final backgroundPaint = Paint()..color = Colors.black.withValues(alpha: 0.65);
+    final backgroundPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.65);
 
     final left = (size.width - cutoutSize) / 2;
     final top = (size.height - cutoutSize) / 2 - 30; // slightly above center
@@ -633,20 +798,52 @@ class _ViewfinderOverlayPainter extends CustomPainter {
       ..strokeCap = StrokeCap.square;
 
     // Top-Left (Cyan)
-    canvas.drawLine(Offset(left, top), Offset(left + bracketLength, top), cyanPaint);
-    canvas.drawLine(Offset(left, top), Offset(left, top + bracketLength), cyanPaint);
+    canvas.drawLine(
+      Offset(left, top),
+      Offset(left + bracketLength, top),
+      cyanPaint,
+    );
+    canvas.drawLine(
+      Offset(left, top),
+      Offset(left, top + bracketLength),
+      cyanPaint,
+    );
 
     // Top-Right (Yellow)
-    canvas.drawLine(Offset(left + cutoutSize, top), Offset(left + cutoutSize - bracketLength, top), yellowPaint);
-    canvas.drawLine(Offset(left + cutoutSize, top), Offset(left + cutoutSize, top + bracketLength), yellowPaint);
+    canvas.drawLine(
+      Offset(left + cutoutSize, top),
+      Offset(left + cutoutSize - bracketLength, top),
+      yellowPaint,
+    );
+    canvas.drawLine(
+      Offset(left + cutoutSize, top),
+      Offset(left + cutoutSize, top + bracketLength),
+      yellowPaint,
+    );
 
     // Bottom-Left (Yellow)
-    canvas.drawLine(Offset(left, top + cutoutSize), Offset(left + bracketLength, top + cutoutSize), yellowPaint);
-    canvas.drawLine(Offset(left, top + cutoutSize), Offset(left, top + cutoutSize - bracketLength), yellowPaint);
+    canvas.drawLine(
+      Offset(left, top + cutoutSize),
+      Offset(left + bracketLength, top + cutoutSize),
+      yellowPaint,
+    );
+    canvas.drawLine(
+      Offset(left, top + cutoutSize),
+      Offset(left, top + cutoutSize - bracketLength),
+      yellowPaint,
+    );
 
     // Bottom-Right (Red)
-    canvas.drawLine(Offset(left + cutoutSize, top + cutoutSize), Offset(left + cutoutSize - bracketLength, top + cutoutSize), redPaint);
-    canvas.drawLine(Offset(left + cutoutSize, top + cutoutSize), Offset(left + cutoutSize, top + cutoutSize - bracketLength), redPaint);
+    canvas.drawLine(
+      Offset(left + cutoutSize, top + cutoutSize),
+      Offset(left + cutoutSize - bracketLength, top + cutoutSize),
+      redPaint,
+    );
+    canvas.drawLine(
+      Offset(left + cutoutSize, top + cutoutSize),
+      Offset(left + cutoutSize, top + cutoutSize - bracketLength),
+      redPaint,
+    );
   }
 
   @override
@@ -660,10 +857,7 @@ class _LaserScanPainter extends CustomPainter {
   final double cutoutSize;
   final double laserProgress;
 
-  _LaserScanPainter({
-    required this.cutoutSize,
-    required this.laserProgress,
-  });
+  _LaserScanPainter({required this.cutoutSize, required this.laserProgress});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -681,11 +875,16 @@ class _LaserScanPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(left, currentY, cutoutSize, 2))
       ..strokeWidth = 2.0;
 
-    canvas.drawLine(Offset(left + 4, currentY), Offset(left + cutoutSize - 4, currentY), laserPaint);
+    canvas.drawLine(
+      Offset(left + 4, currentY),
+      Offset(left + cutoutSize - 4, currentY),
+      laserPaint,
+    );
   }
 
   @override
   bool shouldRepaint(covariant _LaserScanPainter oldDelegate) {
-    return oldDelegate.laserProgress != laserProgress || oldDelegate.cutoutSize != cutoutSize;
+    return oldDelegate.laserProgress != laserProgress ||
+        oldDelegate.cutoutSize != cutoutSize;
   }
 }

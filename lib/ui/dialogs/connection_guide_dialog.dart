@@ -350,6 +350,13 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
         _buildInfoBanner(
           icon: Icons.wifi_rounded,
           color: AppColors.connectedGreen,
+          title: 'Connect over the internet without a VPN',
+          description: 'For free OBS access, run cloudflared tunnel --url http://127.0.0.1:4455 on the computer. In this app choose Cloudflare > Quick Tunnel (free), paste the generated URL, and enter your OBS WebSocket password. Enable authentication in OBS and keep the terminal open. No domain or Access credentials are needed. The URL changes when the tunnel restarts. For permanent OBS or vMix access, choose Cloudflare Access and configure a protected hostname and Service Auth credentials. No router port forwarding is needed.',
+        ),
+        const SizedBox(height: 14),
+        _buildInfoBanner(
+          icon: Icons.wifi_rounded,
+          color: AppColors.connectedGreen,
           title: 'Local Network Requirements',
           description: 'Your mobile device and PC must be on the same local network subnet (same Wi-Fi router).',
         ),

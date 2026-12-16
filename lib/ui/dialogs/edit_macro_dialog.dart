@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptics.dart';
 import '../../models/macro_action.dart';
@@ -121,16 +122,16 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
         left: 20,
         right: 20,
         top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        bottom:
+            MediaQuery.viewInsetsOf(context).bottom +
+            MediaQuery.viewPaddingOf(context).bottom +
+            24,
       ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
         border: Border(
-          top: BorderSide(
-            color: AppColors.surfaceBorderActive,
-            width: 1.0,
-          ),
+          top: BorderSide(color: AppColors.surfaceBorderActive, width: 1.0),
         ),
       ),
       child: SingleChildScrollView(
@@ -154,7 +155,10 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -181,7 +185,11 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
             // Action Type Dropdown
             const Text(
               'Action Type',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 6),
             Container(
@@ -201,7 +209,10 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                       value: type,
                       child: Text(
                         type.name.toUpperCase(),
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
                       ),
                     );
                   }).toList(),
@@ -210,9 +221,11 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                       setState(() {
                         _selectedType = val;
                         // Pre-populate target
-                        if (val == MacroType.switchScene && widget.availableScenes.isNotEmpty) {
+                        if (val == MacroType.switchScene &&
+                            widget.availableScenes.isNotEmpty) {
                           _selectedTarget = widget.availableScenes.first;
-                        } else if (val == MacroType.toggleMute && widget.availableAudioSources.isNotEmpty) {
+                        } else if (val == MacroType.toggleMute &&
+                            widget.availableAudioSources.isNotEmpty) {
                           _selectedTarget = widget.availableAudioSources.first;
                         }
                       });
@@ -224,10 +237,15 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
             const SizedBox(height: 14),
 
             // Target (Scene or Audio Source)
-            if (_selectedType == MacroType.switchScene && widget.availableScenes.isNotEmpty) ...[
+            if (_selectedType == MacroType.switchScene &&
+                widget.availableScenes.isNotEmpty) ...[
               const Text(
                 'Target Scene',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 6),
               Container(
@@ -235,7 +253,10 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                 decoration: BoxDecoration(
                   color: AppColors.surfaceElevated,
                   borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                  border: Border.all(
+                    color: AppColors.surfaceBorder,
+                    width: 1.0,
+                  ),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
@@ -254,10 +275,15 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                 ),
               ),
               const SizedBox(height: 14),
-            ] else if (_selectedType == MacroType.toggleMute && widget.availableAudioSources.isNotEmpty) ...[
+            ] else if (_selectedType == MacroType.toggleMute &&
+                widget.availableAudioSources.isNotEmpty) ...[
               const Text(
                 'Target Audio Source',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 6),
               Container(
@@ -265,11 +291,15 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                 decoration: BoxDecoration(
                   color: AppColors.surfaceElevated,
                   borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                  border: Border.all(
+                    color: AppColors.surfaceBorder,
+                    width: 1.0,
+                  ),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
-                    value: widget.availableAudioSources.contains(_selectedTarget)
+                    value:
+                        widget.availableAudioSources.contains(_selectedTarget)
                         ? _selectedTarget
                         : widget.availableAudioSources.first,
                     isExpanded: true,
@@ -289,7 +319,11 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
             // Icon Picker
             const Text(
               'Select Icon',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -307,16 +341,22 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: isSelected ? Color(_selectedColor).withValues(alpha: 0.20) : AppColors.surfaceElevated,
+                      color: isSelected
+                          ? Color(_selectedColor).withValues(alpha: 0.20)
+                          : AppColors.surfaceElevated,
                       borderRadius: BorderRadius.circular(5),
                       border: Border.all(
-                        color: isSelected ? Color(_selectedColor) : AppColors.surfaceBorder,
+                        color: isSelected
+                            ? Color(_selectedColor)
+                            : AppColors.surfaceBorder,
                         width: isSelected ? 1.5 : 1.0,
                       ),
                     ),
                     child: Icon(
                       _resolveIcon(iconName),
-                      color: isSelected ? Color(_selectedColor) : AppColors.textPrimary,
+                      color: isSelected
+                          ? Color(_selectedColor)
+                          : AppColors.textPrimary,
                       size: 20,
                     ),
                   ),
@@ -328,7 +368,11 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
             // Color Accent Picker
             const Text(
               'Accent Color',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -349,7 +393,9 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                       color: Color(c),
                       borderRadius: BorderRadius.circular(5),
                       border: Border.all(
-                        color: isSelected ? Colors.white : AppColors.surfaceBorder,
+                        color: isSelected
+                            ? Colors.white
+                            : AppColors.surfaceBorder,
                         width: isSelected ? 2.0 : 1.0,
                       ),
                     ),
@@ -370,7 +416,9 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                 onPressed: () {
                   Haptics.medium();
                   final updated = widget.macro.copyWith(
-                    title: _titleController.text.trim().isEmpty ? 'Macro' : _titleController.text.trim(),
+                    title: _titleController.text.trim().isEmpty
+                        ? 'Macro'
+                        : _titleController.text.trim(),
                     subtitle: _subtitleController.text.trim(),
                     type: _selectedType,
                     target: _selectedTarget,
@@ -387,7 +435,10 @@ class _EditMacroDialogState extends State<EditMacroDialog> {
                 ),
                 child: const Text(
                   'SAVE CHANGES',
-                  style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
             ),

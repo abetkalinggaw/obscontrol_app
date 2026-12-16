@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptics.dart';
 import '../../models/connection_state.dart';
@@ -19,7 +20,8 @@ class MainNavigationScreen extends ConsumerStatefulWidget {
   const MainNavigationScreen({super.key});
 
   @override
-  ConsumerState<MainNavigationScreen> createState() => _MainNavigationScreenState();
+  ConsumerState<MainNavigationScreen> createState() =>
+      _MainNavigationScreenState();
 }
 
 class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
@@ -63,7 +65,8 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
       final confirmed = await SafeActionDialog.show(
         context,
         title: 'End Live Stream?',
-        message: 'Are you sure you want to stop broadcasting live to your audience?',
+        message:
+            'Are you sure you want to stop broadcasting live to your audience?',
         confirmLabel: 'END STREAM',
         confirmColor: AppColors.liveRed,
       );
@@ -141,7 +144,10 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
                 duration: const Duration(milliseconds: 200),
                 transitionBuilder: (child, animation) {
                   return RotationTransition(
-                    turns: Tween<double>(begin: 0.85, end: 1.0).animate(animation),
+                    turns: Tween<double>(
+                      begin: 0.85,
+                      end: 1.0,
+                    ).animate(animation),
                     child: FadeTransition(opacity: animation, child: child),
                   );
                 },
@@ -168,9 +174,13 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
     final obsState = ref.watch(obsProvider);
 
     return PopScope(
-      canPop: _currentIndex == 0,
+      canPop:
+          Theme.of(context).platform != TargetPlatform.android ||
+          _currentIndex == 0,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _currentIndex != 0) {
+        if (Theme.of(context).platform == TargetPlatform.android &&
+            !didPop &&
+            _currentIndex != 0) {
           setState(() => _currentIndex = 0);
         }
       },
@@ -191,8 +201,10 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
                 setState(() => _currentIndex = 2);
               }
             },
-            onToggleStream: () => _handleToggleStream(obsState.stats.isStreaming),
-            onToggleRecord: () => _handleToggleRecord(obsState.stats.isRecording),
+            onToggleStream: () =>
+                _handleToggleStream(obsState.stats.isStreaming),
+            onToggleRecord: () =>
+                _handleToggleRecord(obsState.stats.isRecording),
             onSaveReplay: _handleSaveReplay,
           );
 

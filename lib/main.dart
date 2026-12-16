@@ -18,6 +18,7 @@ void main() async {
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
       systemNavigationBarColor: Color(0xFF0D0D0E),
       systemNavigationBarIconBrightness: Brightness.light,
     ),
@@ -93,7 +94,21 @@ class _ObsControlAppState extends ConsumerState<ObsControlApp>
       title: 'MULMEDMUMED',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
+      scrollBehavior: const _AppScrollBehavior(),
       home: const MainNavigationScreen(),
     );
+  }
+}
+
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  ScrollViewKeyboardDismissBehavior getKeyboardDismissBehavior(
+    BuildContext context,
+  ) {
+    return getPlatform(context) == TargetPlatform.iOS
+        ? ScrollViewKeyboardDismissBehavior.onDrag
+        : super.getKeyboardDismissBehavior(context);
   }
 }

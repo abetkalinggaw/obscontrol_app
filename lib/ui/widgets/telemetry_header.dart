@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/haptics.dart';
@@ -94,10 +95,7 @@ class TelemetryHeader extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(
-          color: AppColors.surfaceBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -123,7 +121,9 @@ class TelemetryHeader extends StatelessWidget {
             ),
           ] else ...[
             Text(
-              'STANDBY',
+              connectionStatus == ObsConnectionStatus.connected
+                  ? 'STANDBY'
+                  : 'OFFLINE',
               style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 10,
@@ -137,11 +137,14 @@ class TelemetryHeader extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 7),
             child: Text(
               '|',
-              style: TextStyle(color: AppColors.surfaceBorderBold, fontSize: 11),
+              style: TextStyle(
+                color: AppColors.surfaceBorderBold,
+                fontSize: 11,
+              ),
             ),
           ),
           Text(
-            '${Formatters.formatFps(stats.activeFps)} FPS',
+            '${connectionStatus == ObsConnectionStatus.connected && stats.activeFps != null ? Formatters.formatFps(stats.activeFps!) : '—'} FPS',
             style: const TextStyle(
               fontFamily: 'monospace',
               fontSize: 11,
@@ -149,16 +152,20 @@ class TelemetryHeader extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
-          if (stats.cpuUsage > 0) ...[
+          if (connectionStatus == ObsConnectionStatus.connected &&
+              stats.cpuUsage != null) ...[
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 7),
               child: Text(
                 '|',
-                style: TextStyle(color: AppColors.surfaceBorderBold, fontSize: 11),
+                style: TextStyle(
+                  color: AppColors.surfaceBorderBold,
+                  fontSize: 11,
+                ),
               ),
             ),
             Text(
-              'CPU ${stats.cpuUsage.toStringAsFixed(1)}%',
+              'CPU ${stats.cpuUsage!.toStringAsFixed(1)}%',
               style: const TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 10.5,
@@ -209,7 +216,9 @@ class TelemetryHeader extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.8,
-                    color: isLive ? AppColors.textPrimary : AppColors.textSecondary,
+                    color: isLive
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -250,7 +259,9 @@ class TelemetryHeader extends StatelessWidget {
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
-                  color: isRecording ? AppColors.textPrimary : AppColors.liveRed,
+                  color: isRecording
+                      ? AppColors.textPrimary
+                      : AppColors.liveRed,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -265,7 +276,9 @@ class TelemetryHeader extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.8,
-                    color: isRecording ? AppColors.textPrimary : AppColors.textSecondary,
+                    color: isRecording
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -295,10 +308,7 @@ class TelemetryHeader extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surfaceElevated,
           borderRadius: BorderRadius.circular(5),
-          border: Border.all(
-            color: AppColors.surfaceBorder,
-            width: 1.0,
-          ),
+          border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
         ),
         child: Center(
           child: AnimatedRotation(
@@ -319,18 +329,17 @@ class TelemetryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor();
-    final isLive = stats.isStreaming;
-    final isRecording = stats.isRecording;
+    final isLive =
+        connectionStatus == ObsConnectionStatus.connected && stats.isStreaming;
+    final isRecording =
+        connectionStatus == ObsConnectionStatus.connected && stats.isRecording;
 
     return RepaintBoundary(
       child: Container(
         decoration: const BoxDecoration(
           color: AppColors.surface,
           border: Border(
-            bottom: BorderSide(
-              color: AppColors.surfaceBorder,
-              width: 1.0,
-            ),
+            bottom: BorderSide(color: AppColors.surfaceBorder, width: 1.0),
           ),
         ),
         child: SafeArea(
@@ -374,17 +383,16 @@ class TelemetryHeader extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: _buildStreamButton(isLive),
-                        ),
+                        Expanded(child: _buildStreamButton(isLive)),
                         const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildRecordButton(isRecording),
-                        ),
+                        Expanded(child: _buildRecordButton(isRecording)),
                       ],
                     ),
                   ),
-                  secondChild: const SizedBox(width: double.infinity, height: 0),
+                  secondChild: const SizedBox(
+                    width: double.infinity,
+                    height: 0,
+                  ),
                 ),
               ],
             ),

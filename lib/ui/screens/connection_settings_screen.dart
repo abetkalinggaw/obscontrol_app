@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/haptics.dart';
@@ -9,6 +10,7 @@ import '../../providers/settings_provider.dart';
 import '../dialogs/quick_connect_sheet.dart';
 import '../dialogs/connection_guide_dialog.dart';
 import '../widgets/floating_bars_insets.dart';
+import '../widgets/connection_fields.dart';
 import 'barcode_scanner_screen.dart';
 
 /// Flat Precision Connection & Preferences Screen with Accordion Profiles & Recent Devices.
@@ -16,12 +18,30 @@ class ConnectionSettingsScreen extends ConsumerStatefulWidget {
   const ConnectionSettingsScreen({super.key});
 
   @override
-  ConsumerState<ConnectionSettingsScreen> createState() => _ConnectionSettingsScreenState();
+  ConsumerState<ConnectionSettingsScreen> createState() =>
+      _ConnectionSettingsScreenState();
 }
 
-class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScreen> {
+class _ConnectionSettingsScreenState
+    extends ConsumerState<ConnectionSettingsScreen> {
   bool _isSavedProfilesExpanded = true;
   bool _isRecentDevicesExpanded = true;
+
+  Future<bool> _saveConnectionProfile(
+    ObsConnectionProfile profile,
+    bool setAsActive,
+    GlobalKey<ConnectionFieldsState> fields,
+  ) async {
+    try {
+      final settings = ref.read(settingsProvider.notifier);
+      await settings.saveProfile(profile);
+      if (setAsActive) await settings.setActiveProfile(profile.id);
+      return true;
+    } catch (_) {
+      fields.currentState?.showSaveError();
+      return false;
+    }
+  }
 
   // Dialog to Add a New Profile (supports optional pre-fill, e.g. from Recent Devices)
   void _showAddProfileDialog({
@@ -32,13 +52,15 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
     StreamingSoftware? initialSoftware,
   }) {
     Haptics.selection();
-    StreamingSoftware selectedSoftware = initialSoftware ?? StreamingSoftware.obsStudio;
+    StreamingSoftware selectedSoftware =
+        initialSoftware ?? StreamingSoftware.obsStudio;
     final nameCtrl = TextEditingController(text: initialName ?? '');
     final hostCtrl = TextEditingController(text: initialHost ?? '');
     final portCtrl = TextEditingController(
       text: initialPort != null ? initialPort.toString() : '',
     );
     final passCtrl = TextEditingController(text: initialPassword ?? '');
+    final connectionFields = GlobalKey<ConnectionFieldsState>();
     bool obscurePass = true;
     bool setAsActive = false;
 
@@ -49,10 +71,16 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
           backgroundColor: AppColors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(6),
-            side: const BorderSide(color: AppColors.surfaceBorderActive, width: 1.0),
+            side: const BorderSide(
+              color: AppColors.surfaceBorderActive,
+              width: 1.0,
+            ),
           ),
           titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 12,
+          ),
           actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           title: Row(
             children: [
@@ -77,7 +105,11 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.help_outline_rounded, size: 20, color: AppColors.accentCyan),
+                icon: const Icon(
+                  Icons.help_outline_rounded,
+                  size: 20,
+                  color: AppColors.accentCyan,
+                ),
                 tooltip: 'How to Connect',
                 onPressed: () => ConnectionGuideDialog.show(
                   context,
@@ -98,7 +130,10 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                   decoration: BoxDecoration(
                     color: AppColors.surfaceElevated,
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                    border: Border.all(
+                      color: AppColors.surfaceBorder,
+                      width: 1.0,
+                    ),
                   ),
                   child: Row(
                     children: StreamingSoftware.values.map((sw) {
@@ -109,9 +144,12 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                             Haptics.selection();
                             setDialogState(() {
                               final prevDefault = selectedSoftware.defaultPort;
-                              final currentPort = int.tryParse(portCtrl.text.trim());
+                              final currentPort = int.tryParse(
+                                portCtrl.text.trim(),
+                              );
                               selectedSoftware = sw;
-                              if (portCtrl.text.isEmpty || currentPort == prevDefault) {
+                              if (portCtrl.text.isEmpty ||
+                                  currentPort == prevDefault) {
                                 portCtrl.clear();
                               }
                             });
@@ -125,8 +163,14 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(3),
                               border: isSelected
-                                  ? Border.all(color: AppColors.accentCyan, width: 1.2)
-                                  : Border.all(color: Colors.transparent, width: 1.2),
+                                  ? Border.all(
+                                      color: AppColors.accentCyan,
+                                      width: 1.2,
+                                    )
+                                  : Border.all(
+                                      color: Colors.transparent,
+                                      width: 1.2,
+                                    ),
                             ),
                             alignment: Alignment.center,
                             child: Text(
@@ -134,8 +178,12 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-                                color: isSelected ? AppColors.accentCyan : AppColors.textSecondary,
+                                fontWeight: isSelected
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                                color: isSelected
+                                    ? AppColors.accentCyan
+                                    : AppColors.textSecondary,
                               ),
                             ),
                           ),
@@ -148,10 +196,14 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                   InkWell(
                     onTap: () async {
                       Haptics.selection();
-                      final scanned = await BarcodeScannerScreen.open(context, autoConnect: false);
+                      final scanned = await BarcodeScannerScreen.open(
+                        context,
+                        autoConnect: false,
+                      );
                       if (scanned != null) {
                         setDialogState(() {
-                          if (scanned.name != null && scanned.name!.isNotEmpty) {
+                          if (scanned.name != null &&
+                              scanned.name!.isNotEmpty) {
                             nameCtrl.text = scanned.name!;
                           }
                           hostCtrl.text = scanned.host;
@@ -163,7 +215,10 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                     borderRadius: BorderRadius.circular(3),
                     child: Container(
                       margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 10,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceElevated,
                         borderRadius: BorderRadius.circular(3),
@@ -175,7 +230,11 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.qr_code_scanner_rounded, size: 16, color: AppColors.accentCyan),
+                          Icon(
+                            Icons.qr_code_scanner_rounded,
+                            size: 16,
+                            color: AppColors.accentCyan,
+                          ),
                           SizedBox(width: 8),
                           Flexible(
                             child: Text(
@@ -200,28 +259,12 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                   icon: Icons.badge_outlined,
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 65,
-                      child: _buildDialogTextField(
-                        controller: hostCtrl,
-                        label: 'HOST IP / DOMAIN',
-                        hint: '192.168.1.100',
-                        icon: Icons.computer_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 35,
-                      child: _buildDialogTextField(
-                        controller: portCtrl,
-                        label: 'PORT',
-                        hint: selectedSoftware.defaultPort.toString(),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                  ],
+                ConnectionFields(
+                  key: connectionFields,
+                  hostController: hostCtrl,
+                  portController: portCtrl,
+                  passwordController: passCtrl,
+                  software: selectedSoftware,
                 ),
                 const SizedBox(height: 12),
                 _buildDialogTextField(
@@ -236,11 +279,14 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                   obscureText: obscurePass,
                   suffixIcon: IconButton(
                     icon: Icon(
-                      obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      obscurePass
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       size: 18,
                       color: AppColors.textSecondary,
                     ),
-                    onPressed: () => setDialogState(() => obscurePass = !obscurePass),
+                    onPressed: () =>
+                        setDialogState(() => obscurePass = !obscurePass),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -257,7 +303,9 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                           child: Checkbox(
                             value: setAsActive,
                             activeColor: AppColors.accentCyan,
-                            onChanged: (val) => setDialogState(() => setAsActive = val ?? false),
+                            onChanged: (val) => setDialogState(
+                              () => setAsActive = val ?? false,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -284,21 +332,33 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
               onPressed: () => Navigator.pop(ctx),
               child: const Text(
                 'CANCEL',
-                style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary, letterSpacing: 0.5),
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
+                if (!await connectionFields.currentState!.validateAndSave() ||
+                    !ctx.mounted) {
+                  return;
+                }
                 final rawHost = hostCtrl.text.trim();
                 final host = rawHost.isNotEmpty ? rawHost : '192.168.1.100';
-                final port = int.tryParse(portCtrl.text.trim()) ?? selectedSoftware.defaultPort;
+                final port =
+                    int.tryParse(portCtrl.text.trim()) ??
+                    selectedSoftware.defaultPort;
 
                 Haptics.medium();
-                final newId = 'profile_${DateTime.now().millisecondsSinceEpoch}';
+                final newId =
+                    'profile_${DateTime.now().millisecondsSinceEpoch}';
                 final rawName = nameCtrl.text.trim();
                 final name = rawName.isNotEmpty
                     ? rawName
-                    : (initialName ?? '${selectedSoftware.displayName} ($host)');
+                    : (initialName ??
+                          '${selectedSoftware.displayName} ($host)');
                 final newProfile = ObsConnectionProfile(
                   id: newId,
                   name: name,
@@ -309,9 +369,13 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                   lastUsed: DateTime.now(),
                 );
 
-                ref.read(settingsProvider.notifier).saveProfile(newProfile);
-                if (setAsActive) {
-                  ref.read(settingsProvider.notifier).setActiveProfile(newId);
+                if (!await _saveConnectionProfile(
+                      newProfile,
+                      setAsActive,
+                      connectionFields,
+                    ) ||
+                    !ctx.mounted) {
+                  return;
                 }
 
                 Navigator.pop(ctx);
@@ -319,10 +383,22 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.accentCyan,
                 foregroundColor: AppColors.surface,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
-              child: const Text('SAVE PROFILE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8, fontSize: 12)),
+              child: const Text(
+                'SAVE PROFILE',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.8,
+                  fontSize: 12,
+                ),
+              ),
             ),
           ],
         ),
@@ -338,6 +414,7 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
     final hostCtrl = TextEditingController(text: profile.host);
     final portCtrl = TextEditingController(text: profile.port.toString());
     final passCtrl = TextEditingController(text: profile.password);
+    final connectionFields = GlobalKey<ConnectionFieldsState>();
     bool obscurePass = true;
     final isActive = profile.id == ref.read(settingsProvider).activeProfileId;
     bool setAsActive = isActive;
@@ -349,10 +426,16 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
           backgroundColor: AppColors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(6),
-            side: const BorderSide(color: AppColors.surfaceBorderActive, width: 1.0),
+            side: const BorderSide(
+              color: AppColors.surfaceBorderActive,
+              width: 1.0,
+            ),
           ),
           titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 12,
+          ),
           actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           title: Row(
             children: [
@@ -390,7 +473,10 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                   decoration: BoxDecoration(
                     color: AppColors.surfaceElevated,
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                    border: Border.all(
+                      color: AppColors.surfaceBorder,
+                      width: 1.0,
+                    ),
                   ),
                   child: Row(
                     children: StreamingSoftware.values.map((sw) {
@@ -401,9 +487,12 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                             Haptics.selection();
                             setDialogState(() {
                               final prevDefault = selectedSoftware.defaultPort;
-                              final currentPort = int.tryParse(portCtrl.text.trim());
+                              final currentPort = int.tryParse(
+                                portCtrl.text.trim(),
+                              );
                               selectedSoftware = sw;
-                              if (currentPort == null || currentPort == prevDefault) {
+                              if (currentPort == null ||
+                                  currentPort == prevDefault) {
                                 portCtrl.text = sw.defaultPort.toString();
                               }
                             });
@@ -413,12 +502,20 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? AppColors.previewAmber.withValues(alpha: 0.2)
+                                  ? AppColors.previewAmber.withValues(
+                                      alpha: 0.2,
+                                    )
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(3),
                               border: isSelected
-                                  ? Border.all(color: AppColors.previewAmber, width: 1.2)
-                                  : Border.all(color: Colors.transparent, width: 1.2),
+                                  ? Border.all(
+                                      color: AppColors.previewAmber,
+                                      width: 1.2,
+                                    )
+                                  : Border.all(
+                                      color: Colors.transparent,
+                                      width: 1.2,
+                                    ),
                             ),
                             alignment: Alignment.center,
                             child: Text(
@@ -426,8 +523,12 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-                                color: isSelected ? AppColors.previewAmber : AppColors.textSecondary,
+                                fontWeight: isSelected
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                                color: isSelected
+                                    ? AppColors.previewAmber
+                                    : AppColors.textSecondary,
                               ),
                             ),
                           ),
@@ -443,28 +544,12 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                   icon: Icons.badge_outlined,
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 65,
-                      child: _buildDialogTextField(
-                        controller: hostCtrl,
-                        label: 'HOST IP / DOMAIN',
-                        hint: '192.168.1.100',
-                        icon: Icons.computer_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 35,
-                      child: _buildDialogTextField(
-                        controller: portCtrl,
-                        label: 'PORT',
-                        hint: selectedSoftware.defaultPort.toString(),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                  ],
+                ConnectionFields(
+                  key: connectionFields,
+                  hostController: hostCtrl,
+                  portController: portCtrl,
+                  passwordController: passCtrl,
+                  software: selectedSoftware,
                 ),
                 const SizedBox(height: 12),
                 _buildDialogTextField(
@@ -479,17 +564,21 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                   obscureText: obscurePass,
                   suffixIcon: IconButton(
                     icon: Icon(
-                      obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      obscurePass
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       size: 18,
                       color: AppColors.textSecondary,
                     ),
-                    onPressed: () => setDialogState(() => obscurePass = !obscurePass),
+                    onPressed: () =>
+                        setDialogState(() => obscurePass = !obscurePass),
                   ),
                 ),
                 const SizedBox(height: 10),
                 if (!isActive)
                   InkWell(
-                    onTap: () => setDialogState(() => setAsActive = !setAsActive),
+                    onTap: () =>
+                        setDialogState(() => setAsActive = !setAsActive),
                     borderRadius: BorderRadius.circular(4),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -501,7 +590,9 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                             child: Checkbox(
                               value: setAsActive,
                               activeColor: AppColors.previewAmber,
-                              onChanged: (val) => setDialogState(() => setAsActive = val ?? false),
+                              onChanged: (val) => setDialogState(
+                                () => setAsActive = val ?? false,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -528,27 +619,43 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
               onPressed: () => Navigator.pop(ctx),
               child: const Text(
                 'CANCEL',
-                style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary, letterSpacing: 0.5),
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
+                if (!await connectionFields.currentState!.validateAndSave() ||
+                    !ctx.mounted) {
+                  return;
+                }
                 final host = hostCtrl.text.trim();
-                final port = int.tryParse(portCtrl.text.trim()) ?? selectedSoftware.defaultPort;
+                final port =
+                    int.tryParse(portCtrl.text.trim()) ??
+                    selectedSoftware.defaultPort;
                 if (host.isEmpty) return;
 
                 Haptics.medium();
                 final updated = profile.copyWith(
-                  name: nameCtrl.text.trim().isEmpty ? profile.name : nameCtrl.text.trim(),
+                  name: nameCtrl.text.trim().isEmpty
+                      ? profile.name
+                      : nameCtrl.text.trim(),
                   host: host,
                   port: port,
                   password: passCtrl.text,
                   software: selectedSoftware,
                 );
 
-                ref.read(settingsProvider.notifier).saveProfile(updated);
-                if (setAsActive) {
-                  ref.read(settingsProvider.notifier).setActiveProfile(profile.id);
+                if (!await _saveConnectionProfile(
+                      updated,
+                      setAsActive,
+                      connectionFields,
+                    ) ||
+                    !ctx.mounted) {
+                  return;
                 }
 
                 Navigator.pop(ctx);
@@ -556,10 +663,22 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.previewAmber,
                 foregroundColor: AppColors.surface,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
-              child: const Text('UPDATE PROFILE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8, fontSize: 12)),
+              child: const Text(
+                'UPDATE PROFILE',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.8,
+                  fontSize: 12,
+                ),
+              ),
             ),
           ],
         ),
@@ -579,7 +698,10 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
           side: const BorderSide(color: AppColors.liveRed, width: 1.5),
         ),
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 12,
+        ),
         actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         title: Row(
           children: [
@@ -606,15 +728,23 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
           ],
         ),
         content: Text(
-          'Are you sure you want to delete profile "${profile.name.toUpperCase()}" (${profile.host}:${profile.port})?',
-          style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary, height: 1.4),
+          'Are you sure you want to delete profile "${profile.name.toUpperCase()}" (${profile.addressLabel})?',
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: AppColors.textPrimary,
+            height: 1.4,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text(
               'CANCEL',
-              style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary, letterSpacing: 0.5),
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: AppColors.textSecondary,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
           ElevatedButton(
@@ -627,9 +757,18 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
               backgroundColor: AppColors.liveRed,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(3),
+              ),
             ),
-            child: const Text('DELETE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8, fontSize: 12)),
+            child: const Text(
+              'DELETE',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.8,
+                fontSize: 12,
+              ),
+            ),
           ),
         ],
       ),
@@ -645,10 +784,16 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(4),
-          side: const BorderSide(color: AppColors.surfaceBorderBold, width: 1.5),
+          side: const BorderSide(
+            color: AppColors.surfaceBorderBold,
+            width: 1.5,
+          ),
         ),
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 12,
+        ),
         actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         title: const Text(
           'CLEAR RECENT DEVICES',
@@ -661,14 +806,22 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
         ),
         content: const Text(
           'Are you sure you want to clear all recently connected devices history?',
-          style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.4),
+          style: TextStyle(
+            fontSize: 12.5,
+            color: AppColors.textSecondary,
+            height: 1.4,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text(
               'CANCEL',
-              style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary, letterSpacing: 0.5),
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: AppColors.textSecondary,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
           ElevatedButton(
@@ -681,9 +834,18 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
               backgroundColor: AppColors.liveRed,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(3),
+              ),
             ),
-            child: const Text('CLEAR ALL', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8, fontSize: 12)),
+            child: const Text(
+              'CLEAR ALL',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.8,
+                fontSize: 12,
+              ),
+            ),
           ),
         ],
       ),
@@ -716,24 +878,45 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
           controller: controller,
           obscureText: obscureText,
           keyboardType: keyboardType,
-          style: const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            hintStyle: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textMuted,
+            ),
             isDense: true,
             filled: true,
             fillColor: AppColors.surfaceElevated,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            prefixIcon: icon != null ? Icon(icon, size: 18, color: AppColors.textSecondary) : null,
-            prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
+            prefixIcon: icon != null
+                ? Icon(icon, size: 18, color: AppColors.textSecondary)
+                : null,
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 36,
+              minHeight: 36,
+            ),
             suffixIcon: suffixIcon,
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(5),
-              borderSide: const BorderSide(color: AppColors.surfaceBorder, width: 1.0),
+              borderSide: const BorderSide(
+                color: AppColors.surfaceBorder,
+                width: 1.0,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(5),
-              borderSide: const BorderSide(color: AppColors.accentCyan, width: 1.0),
+              borderSide: const BorderSide(
+                color: AppColors.accentCyan,
+                width: 1.0,
+              ),
             ),
           ),
         ),
@@ -749,7 +932,12 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
     final isConnected = obsState.status == ObsConnectionStatus.connected;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(14, insets.topInset + 6, 14, insets.bottomInset + 16),
+      padding: EdgeInsets.fromLTRB(
+        14,
+        insets.topInset + 6,
+        14,
+        insets.bottomInset + 16,
+      ),
       children: [
         // Connection Status Banner
         Container(
@@ -775,13 +963,19 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                       : AppColors.surfaceElevated,
                   borderRadius: BorderRadius.circular(5),
                   border: Border.all(
-                    color: isConnected ? AppColors.connectedGreen : AppColors.surfaceBorder,
+                    color: isConnected
+                        ? AppColors.connectedGreen
+                        : AppColors.surfaceBorder,
                     width: 1.0,
                   ),
                 ),
                 child: Icon(
-                  isConnected ? Icons.check_circle_outline_rounded : Icons.link_off_rounded,
-                  color: isConnected ? AppColors.connectedGreen : AppColors.textSecondary,
+                  isConnected
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.link_off_rounded,
+                  color: isConnected
+                      ? AppColors.connectedGreen
+                      : AppColors.textSecondary,
                   size: 22,
                 ),
               ),
@@ -804,9 +998,12 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                     const SizedBox(height: 2),
                     Text(
                       isConnected
-                          ? '${obsState.currentHost.isNotEmpty ? obsState.currentHost : '127.0.0.1'}:${obsState.currentPort} • ${obsState.currentSoftware.protocolLabel}'
+                          ? '${obsState.addressLabel} • ${obsState.currentSoftware.protocolLabel}'
                           : 'Tap below to connect or select a saved profile',
-                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -818,13 +1015,19 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                     ref.read(obsProvider.notifier).disconnect();
                   },
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     minimumSize: const Size(0, 36),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     backgroundColor: AppColors.liveRed.withValues(alpha: 0.12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(3),
-                      side: const BorderSide(color: AppColors.liveRed, width: 1.0),
+                      side: const BorderSide(
+                        color: AppColors.liveRed,
+                        width: 1.0,
+                      ),
                     ),
                   ),
                   child: const Text(
@@ -844,14 +1047,23 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                     backgroundColor: AppColors.connectedGreen,
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     minimumSize: const Size(0, 36),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(3),
+                    ),
                   ),
                   child: const Text(
                     'CONNECT',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.8),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                      letterSpacing: 0.8,
+                    ),
                   ),
                 ),
             ],
@@ -870,20 +1082,30 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: AppColors.accentCyan.withValues(alpha: 0.5), width: 1.0),
+              border: Border.all(
+                color: AppColors.accentCyan.withValues(alpha: 0.5),
+                width: 1.0,
+              ),
             ),
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.qr_code_scanner_rounded, size: 17, color: AppColors.accentCyan),
+                Icon(
+                  Icons.qr_code_scanner_rounded,
+                  size: 17,
+                  color: AppColors.accentCyan,
+                ),
                 SizedBox(width: 8),
-                Text(
-                  'SCAN OBS WEBSOCKET QR CODE',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.accentCyan,
-                    letterSpacing: 0.8,
+                Flexible(
+                  child: Text(
+                    'SCAN OBS WEBSOCKET QR CODE',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.accentCyan,
+                      letterSpacing: 0.8,
+                    ),
                   ),
                 ),
               ],
@@ -908,15 +1130,22 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.menu_book_rounded, size: 15, color: AppColors.textSecondary),
+                Icon(
+                  Icons.menu_book_rounded,
+                  size: 15,
+                  color: AppColors.textSecondary,
+                ),
                 SizedBox(width: 8),
-                Text(
-                  'HOW TO CONNECT? SETUP GUIDE',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.textSecondary,
-                    letterSpacing: 0.6,
+                Flexible(
+                  child: Text(
+                    'HOW TO CONNECT? SETUP GUIDE',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.textSecondary,
+                      letterSpacing: 0.6,
+                    ),
                   ),
                 ),
               ],
@@ -936,7 +1165,9 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
           isExpanded: _isSavedProfilesExpanded,
           onTap: () {
             Haptics.selection();
-            setState(() => _isSavedProfilesExpanded = !_isSavedProfilesExpanded);
+            setState(
+              () => _isSavedProfilesExpanded = !_isSavedProfilesExpanded,
+            );
           },
         ),
 
@@ -950,7 +1181,8 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                   children: [
                     const SizedBox(height: 8),
                     ...settingsState.profiles.map((profile) {
-                      final isActive = profile.id == settingsState.activeProfileId;
+                      final isActive =
+                          profile.id == settingsState.activeProfileId;
                       final isCurrentLive = isConnected && isActive;
                       return Container(
                         margin: const EdgeInsets.only(bottom: 6),
@@ -959,7 +1191,9 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(5),
                             side: BorderSide(
-                              color: isActive ? AppColors.accentCyan : AppColors.surfaceBorder,
+                              color: isActive
+                                  ? AppColors.accentCyan
+                                  : AppColors.surfaceBorder,
                               width: 1.0,
                             ),
                           ),
@@ -967,17 +1201,24 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                             borderRadius: BorderRadius.circular(5),
                             onTap: () {
                               Haptics.medium();
-                              ref.read(settingsProvider.notifier).setActiveProfile(profile.id);
-                              ref.read(obsProvider.notifier).connect(
-                                host: profile.host,
-                                port: profile.port,
-                                password: profile.password,
-                                name: profile.name,
-                                software: profile.software,
-                              );
+                              ref
+                                  .read(settingsProvider.notifier)
+                                  .setActiveProfile(profile.id);
+                              ref
+                                  .read(obsProvider.notifier)
+                                  .connect(
+                                    host: profile.host,
+                                    port: profile.port,
+                                    password: profile.password,
+                                    name: profile.name,
+                                    software: profile.software,
+                                  );
                             },
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
                               child: Row(
                                 children: [
                                   Container(
@@ -985,24 +1226,31 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                     height: 36,
                                     decoration: BoxDecoration(
                                       color: isActive
-                                          ? AppColors.accentCyan.withValues(alpha: 0.15)
+                                          ? AppColors.accentCyan.withValues(
+                                              alpha: 0.15,
+                                            )
                                           : AppColors.surfaceElevated,
                                       borderRadius: BorderRadius.circular(4),
                                       border: Border.all(
-                                        color: isActive ? AppColors.accentCyan : AppColors.surfaceBorder,
+                                        color: isActive
+                                            ? AppColors.accentCyan
+                                            : AppColors.surfaceBorder,
                                         width: 1.0,
                                       ),
                                     ),
                                     child: Icon(
                                       Icons.desktop_windows_rounded,
-                                      color: isActive ? AppColors.accentCyan : AppColors.textSecondary,
+                                      color: isActive
+                                          ? AppColors.accentCyan
+                                          : AppColors.textSecondary,
                                       size: 19,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
@@ -1021,31 +1269,47 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                             if (isActive) ...[
                                               const SizedBox(width: 8),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 5,
+                                                      vertical: 1.5,
+                                                    ),
                                                 decoration: BoxDecoration(
-                                                  color: isCurrentLive ? AppColors.connectedGreen : AppColors.accentCyan,
-                                                  borderRadius: BorderRadius.circular(2),
+                                                  color: isCurrentLive
+                                                      ? AppColors.connectedGreen
+                                                      : AppColors.accentCyan,
+                                                  borderRadius:
+                                                      BorderRadius.circular(2),
                                                 ),
                                                 child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
                                                   children: [
                                                     if (isCurrentLive) ...[
                                                       Container(
                                                         width: 5,
                                                         height: 5,
-                                                        margin: const EdgeInsets.only(right: 3),
-                                                        decoration: const BoxDecoration(
-                                                          color: Colors.white,
-                                                          shape: BoxShape.circle,
-                                                        ),
+                                                        margin:
+                                                            const EdgeInsets.only(
+                                                              right: 3,
+                                                            ),
+                                                        decoration:
+                                                            const BoxDecoration(
+                                                              color:
+                                                                  Colors.white,
+                                                              shape: BoxShape
+                                                                  .circle,
+                                                            ),
                                                       ),
                                                     ],
                                                     const Text(
                                                       'ACTIVE',
                                                       style: TextStyle(
                                                         fontSize: 9,
-                                                        fontWeight: FontWeight.w900,
-                                                        color: AppColors.surface,
+                                                        fontWeight:
+                                                            FontWeight.w900,
+                                                        color:
+                                                            AppColors.surface,
                                                         letterSpacing: 0.5,
                                                       ),
                                                     ),
@@ -1059,12 +1323,24 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                         Row(
                                           children: [
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
-                                              margin: const EdgeInsets.only(right: 6),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 4,
+                                                    vertical: 0.5,
+                                                  ),
+                                              margin: const EdgeInsets.only(
+                                                right: 6,
+                                              ),
                                               decoration: BoxDecoration(
-                                                color: AppColors.surfaceElevated,
-                                                borderRadius: BorderRadius.circular(2),
-                                                border: Border.all(color: AppColors.surfaceBorderBold, width: 1),
+                                                color:
+                                                    AppColors.surfaceElevated,
+                                                borderRadius:
+                                                    BorderRadius.circular(2),
+                                                border: Border.all(
+                                                  color: AppColors
+                                                      .surfaceBorderBold,
+                                                  width: 1,
+                                                ),
                                               ),
                                               child: Text(
                                                 profile.software.shortName,
@@ -1078,8 +1354,13 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                             ),
                                             Expanded(
                                               child: Text(
-                                                '${profile.host}:${profile.port}',
-                                                style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.textSecondary),
+                                                profile.addressLabel,
+                                                style: const TextStyle(
+                                                  fontFamily: 'monospace',
+                                                  fontSize: 11,
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
@@ -1096,42 +1377,74 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                         ElevatedButton(
                                           onPressed: () {
                                             Haptics.medium();
-                                            ref.read(settingsProvider.notifier).setActiveProfile(profile.id);
-                                            ref.read(obsProvider.notifier).connect(
-                                              host: profile.host,
-                                              port: profile.port,
-                                              password: profile.password,
-                                              name: profile.name,
-                                              software: profile.software,
-                                            );
+                                            ref
+                                                .read(settingsProvider.notifier)
+                                                .setActiveProfile(profile.id);
+                                            ref
+                                                .read(obsProvider.notifier)
+                                                .connect(
+                                                  host: profile.host,
+                                                  port: profile.port,
+                                                  password: profile.password,
+                                                  name: profile.name,
+                                                  software: profile.software,
+                                                );
                                           },
                                           style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.connectedGreen,
+                                            backgroundColor:
+                                                AppColors.connectedGreen,
                                             foregroundColor: Colors.white,
                                             elevation: 0,
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
                                             minimumSize: const Size(0, 28),
-                                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(2),
+                                            ),
                                           ),
                                           child: const Text(
                                             'CONNECT',
-                                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 0.6),
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 10,
+                                              letterSpacing: 0.6,
+                                            ),
                                           ),
                                         ),
                                       IconButton(
                                         tooltip: 'Edit Profile',
-                                        icon: const Icon(Icons.edit_outlined, size: 17, color: AppColors.textSecondary),
-                                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 17,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                        constraints: const BoxConstraints(
+                                          minWidth: 32,
+                                          minHeight: 32,
+                                        ),
                                         padding: EdgeInsets.zero,
-                                        onPressed: () => _showEditProfileDialog(profile),
+                                        onPressed: () =>
+                                            _showEditProfileDialog(profile),
                                       ),
                                       IconButton(
                                         tooltip: 'Delete Profile',
-                                        icon: const Icon(Icons.delete_outline_rounded, size: 17, color: AppColors.textMuted),
-                                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 17,
+                                          color: AppColors.textMuted,
+                                        ),
+                                        constraints: const BoxConstraints(
+                                          minWidth: 32,
+                                          minHeight: 32,
+                                        ),
                                         padding: EdgeInsets.zero,
-                                        onPressed: () => _showDeleteProfileDialog(profile),
+                                        onPressed: () =>
+                                            _showDeleteProfileDialog(profile),
                                       ),
                                     ],
                                   ),
@@ -1148,14 +1461,24 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceElevated.withValues(alpha: 0.5),
+                          color: AppColors.surfaceElevated.withValues(
+                            alpha: 0.5,
+                          ),
                           borderRadius: BorderRadius.circular(3),
-                          border: Border.all(color: AppColors.surfaceBorder, width: 1.0, style: BorderStyle.solid),
+                          border: Border.all(
+                            color: AppColors.surfaceBorder,
+                            width: 1.0,
+                            style: BorderStyle.solid,
+                          ),
                         ),
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.add_rounded, size: 16, color: AppColors.accentCyan),
+                            Icon(
+                              Icons.add_rounded,
+                              size: 16,
+                              color: AppColors.accentCyan,
+                            ),
                             SizedBox(width: 6),
                             Text(
                               'ADD CONNECTION PROFILE',
@@ -1187,7 +1510,9 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
           isExpanded: _isRecentDevicesExpanded,
           onTap: () {
             Haptics.selection();
-            setState(() => _isRecentDevicesExpanded = !_isRecentDevicesExpanded);
+            setState(
+              () => _isRecentDevicesExpanded = !_isRecentDevicesExpanded,
+            );
           },
         ),
 
@@ -1202,20 +1527,34 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                     const SizedBox(height: 8),
                     if (settingsState.recentDevices.isEmpty)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(3),
-                          border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                          border: Border.all(
+                            color: AppColors.surfaceBorder,
+                            width: 1.0,
+                          ),
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.history_toggle_off_rounded, size: 20, color: AppColors.textMuted),
+                            Icon(
+                              Icons.history_toggle_off_rounded,
+                              size: 20,
+                              color: AppColors.textMuted,
+                            ),
                             SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 'No recent connection history. Connect to an OBS instance to see quick-reconnect shortcuts here.',
-                                style: TextStyle(fontSize: 11.5, color: AppColors.textMuted, height: 1.3),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.textMuted,
+                                  height: 1.3,
+                                ),
                               ),
                             ),
                           ],
@@ -1229,22 +1568,30 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                             color: AppColors.surface,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(5),
-                              side: const BorderSide(color: AppColors.surfaceBorder, width: 1.0),
+                              side: const BorderSide(
+                                color: AppColors.surfaceBorder,
+                                width: 1.0,
+                              ),
                             ),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(5),
                               onTap: () {
                                 Haptics.medium();
-                                ref.read(obsProvider.notifier).connect(
-                                  host: device.host,
-                                  port: device.port,
-                                  password: device.password,
-                                  name: device.name,
-                                  software: device.software,
-                                );
+                                ref
+                                    .read(obsProvider.notifier)
+                                    .connect(
+                                      host: device.host,
+                                      port: device.port,
+                                      password: device.password,
+                                      name: device.name,
+                                      software: device.software,
+                                    );
                               },
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
                                 child: Row(
                                   children: [
                                     Container(
@@ -1253,7 +1600,10 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                       decoration: BoxDecoration(
                                         color: AppColors.surfaceElevated,
                                         borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                                        border: Border.all(
+                                          color: AppColors.surfaceBorder,
+                                          width: 1.0,
+                                        ),
                                       ),
                                       child: const Icon(
                                         Icons.router_rounded,
@@ -1264,7 +1614,8 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             device.name.toUpperCase(),
@@ -1281,12 +1632,24 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                           Row(
                                             children: [
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
-                                                margin: const EdgeInsets.only(right: 6),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 0.5,
+                                                    ),
+                                                margin: const EdgeInsets.only(
+                                                  right: 6,
+                                                ),
                                                 decoration: BoxDecoration(
-                                                  color: AppColors.surfaceElevated,
-                                                  borderRadius: BorderRadius.circular(2),
-                                                  border: Border.all(color: AppColors.surfaceBorderBold, width: 1),
+                                                  color:
+                                                      AppColors.surfaceElevated,
+                                                  borderRadius:
+                                                      BorderRadius.circular(2),
+                                                  border: Border.all(
+                                                    color: AppColors
+                                                        .surfaceBorderBold,
+                                                    width: 1,
+                                                  ),
                                                 ),
                                                 child: Text(
                                                   device.software.shortName,
@@ -1300,13 +1663,15 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                               ),
                                               Expanded(
                                                 child: Text(
-                                                  '${device.host}:${device.port} • ${Formatters.formatRelativeTime(device.lastUsed)}',
+                                                  '${device.addressLabel} • ${Formatters.formatRelativeTime(device.lastUsed)}',
                                                   style: const TextStyle(
                                                     fontFamily: 'monospace',
                                                     fontSize: 11,
-                                                    color: AppColors.textSecondary,
+                                                    color:
+                                                        AppColors.textSecondary,
                                                   ),
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                   maxLines: 1,
                                                 ),
                                               ),
@@ -1322,49 +1687,82 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                                         ElevatedButton(
                                           onPressed: () {
                                             Haptics.medium();
-                                            ref.read(obsProvider.notifier).connect(
-                                              host: device.host,
-                                              port: device.port,
-                                              password: device.password,
-                                              name: device.name,
-                                              software: device.software,
-                                            );
+                                            ref
+                                                .read(obsProvider.notifier)
+                                                .connect(
+                                                  host: device.host,
+                                                  port: device.port,
+                                                  password: device.password,
+                                                  name: device.name,
+                                                  software: device.software,
+                                                );
                                           },
                                           style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.connectedGreen,
+                                            backgroundColor:
+                                                AppColors.connectedGreen,
                                             foregroundColor: Colors.white,
                                             elevation: 0,
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
                                             minimumSize: const Size(0, 28),
-                                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(2),
+                                            ),
                                           ),
                                           child: const Text(
                                             'CONNECT',
-                                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 0.6),
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 10,
+                                              letterSpacing: 0.6,
+                                            ),
                                           ),
                                         ),
                                         IconButton(
                                           tooltip: 'Save as Profile',
-                                          icon: const Icon(Icons.bookmark_add_outlined, size: 17, color: AppColors.accentCyan),
-                                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                          padding: EdgeInsets.zero,
-                                          onPressed: () => _showAddProfileDialog(
-                                            initialName: device.name,
-                                            initialHost: device.host,
-                                            initialPort: device.port,
-                                            initialPassword: device.password,
-                                            initialSoftware: device.software,
+                                          icon: const Icon(
+                                            Icons.bookmark_add_outlined,
+                                            size: 17,
+                                            color: AppColors.accentCyan,
                                           ),
+                                          constraints: const BoxConstraints(
+                                            minWidth: 32,
+                                            minHeight: 32,
+                                          ),
+                                          padding: EdgeInsets.zero,
+                                          onPressed: () =>
+                                              _showAddProfileDialog(
+                                                initialName: device.name,
+                                                initialHost: device.host,
+                                                initialPort: device.port,
+                                                initialPassword:
+                                                    device.password,
+                                                initialSoftware:
+                                                    device.software,
+                                              ),
                                         ),
                                         IconButton(
                                           tooltip: 'Remove',
-                                          icon: const Icon(Icons.close_rounded, size: 16, color: AppColors.textMuted),
-                                          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                                          icon: const Icon(
+                                            Icons.close_rounded,
+                                            size: 16,
+                                            color: AppColors.textMuted,
+                                          ),
+                                          constraints: const BoxConstraints(
+                                            minWidth: 30,
+                                            minHeight: 30,
+                                          ),
                                           padding: EdgeInsets.zero,
                                           onPressed: () {
                                             Haptics.light();
-                                            ref.read(settingsProvider.notifier).removeRecentDevice(device.id);
+                                            ref
+                                                .read(settingsProvider.notifier)
+                                                .removeRecentDevice(device.id);
                                           },
                                         ),
                                       ],
@@ -1382,14 +1780,23 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceElevated.withValues(alpha: 0.5),
+                            color: AppColors.surfaceElevated.withValues(
+                              alpha: 0.5,
+                            ),
                             borderRadius: BorderRadius.circular(3),
-                            border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                            border: Border.all(
+                              color: AppColors.surfaceBorder,
+                              width: 1.0,
+                            ),
                           ),
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.delete_sweep_outlined, size: 16, color: AppColors.textMuted),
+                              Icon(
+                                Icons.delete_sweep_outlined,
+                                size: 16,
+                                color: AppColors.textMuted,
+                              ),
                               SizedBox(width: 6),
                               Text(
                                 'CLEAR RECENT DEVICES',
@@ -1432,31 +1839,70 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
           ),
           child: Column(
             children: [
-              SwitchListTile(
+              SwitchListTile.adaptive(
                 value: settingsState.hapticsEnabled,
-                title: const Text('Haptic Vibration Feedback', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                subtitle: const Text('Tactile response on switches & macro presses', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                activeThumbColor: AppColors.connectedGreen,
+                title: const Text(
+                  'Haptic Vibration Feedback',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Tactile response on switches & macro presses',
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                ),
+                activeThumbColor:
+                    Theme.of(context).platform == TargetPlatform.iOS
+                    ? null
+                    : AppColors.connectedGreen,
+                activeTrackColor:
+                    Theme.of(context).platform == TargetPlatform.iOS
+                    ? AppColors.connectedGreen
+                    : null,
                 onChanged: (val) {
                   ref.read(settingsProvider.notifier).setHapticsEnabled(val);
                 },
               ),
               const Divider(height: 1, color: AppColors.surfaceBorder),
-              SwitchListTile(
+              SwitchListTile.adaptive(
                 value: settingsState.keepScreenOn,
-                title: const Text('Keep Screen Awake (Always On)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                subtitle: const Text('Prevents device screen from dimming or turning off while using the app', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                activeThumbColor: AppColors.connectedGreen,
+                title: const Text(
+                  'Keep Screen Awake (Always On)',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Prevents device screen from dimming or turning off while using the app',
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                ),
+                activeThumbColor:
+                    Theme.of(context).platform == TargetPlatform.iOS
+                    ? null
+                    : AppColors.connectedGreen,
+                activeTrackColor:
+                    Theme.of(context).platform == TargetPlatform.iOS
+                    ? AppColors.connectedGreen
+                    : null,
                 onChanged: (val) {
                   ref.read(settingsProvider.notifier).setKeepScreenOn(val);
                 },
               ),
               const Divider(height: 1, color: AppColors.surfaceBorder),
-              SwitchListTile(
+              SwitchListTile.adaptive(
                 value: settingsState.autoReconnect,
-                title: const Text('Auto-Reconnect on Launch & Resume', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                subtitle: const Text('Automatically reconnect to active broadcast engine when opening app or returning from background', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                activeThumbColor: AppColors.connectedGreen,
+                title: const Text(
+                  'Auto-Reconnect on Launch & Resume',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Automatically reconnect to active broadcast engine when opening app or returning from background',
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                ),
+                activeThumbColor:
+                    Theme.of(context).platform == TargetPlatform.iOS
+                    ? null
+                    : AppColors.connectedGreen,
+                activeTrackColor:
+                    Theme.of(context).platform == TargetPlatform.iOS
+                    ? AppColors.connectedGreen
+                    : null,
                 onChanged: (val) {
                   ref.read(settingsProvider.notifier).setAutoReconnect(val);
                 },
@@ -1497,7 +1943,10 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                     decoration: BoxDecoration(
                       color: AppColors.accentCyan.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: AppColors.accentCyan, width: 1.2),
+                      border: Border.all(
+                        color: AppColors.accentCyan,
+                        width: 1.2,
+                      ),
                     ),
                     child: const Icon(
                       Icons.videocam_rounded,
@@ -1545,11 +1994,20 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
               const SizedBox(height: 14),
               const Divider(height: 1, color: AppColors.surfaceBorder),
               const SizedBox(height: 12),
-              _buildTelemetryRow('TARGET ENGINE', 'OBS Studio / vMix / Streamlabs'),
+              _buildTelemetryRow(
+                'TARGET ENGINE',
+                obsState.currentSoftware.displayName,
+              ),
               const SizedBox(height: 8),
-              _buildTelemetryRow('PROTOCOL', 'obs-websocket v5 (JSON-RPC)'),
+              _buildTelemetryRow(
+                'PROTOCOL',
+                obsState.currentSoftware.protocolLabel,
+              ),
               const SizedBox(height: 8),
-              _buildTelemetryRow('PLATFORM', 'Android Hardware Surface'),
+              _buildTelemetryRow(
+                'APP PLATFORM',
+                Theme.of(context).platform.name,
+              ),
             ],
           ),
         ),
@@ -1577,17 +2035,99 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
             ),
             child: Column(
               children: [
-                _buildTelemetryRow('ENGINE FPS', '${obsState.stats.activeFps.toStringAsFixed(1)} FPS'),
+                _buildTelemetryRow(
+                  'OBS VERSION',
+                  obsState.stats.obsVersion ?? '—',
+                ),
                 const Divider(height: 14, color: AppColors.surfaceBorder),
-                _buildTelemetryRow('CPU USAGE', '${obsState.stats.cpuUsage.toStringAsFixed(1)}%'),
+                _buildTelemetryRow(
+                  'OBS WEBSOCKET',
+                  obsState.stats.obsWebSocketVersion ?? '—',
+                ),
                 const Divider(height: 14, color: AppColors.surfaceBorder),
-                _buildTelemetryRow('MEMORY ALLOCATION', '${obsState.stats.memoryUsage.toStringAsFixed(1)} MB'),
+                _buildTelemetryRow(
+                  'ENGINE PLATFORM',
+                  obsState.stats.enginePlatform ?? '—',
+                ),
                 const Divider(height: 14, color: AppColors.surfaceBorder),
-                _buildTelemetryRow('AVERAGE FRAME TIME', '${obsState.stats.averageFrameTimeMs.toStringAsFixed(1)} ms'),
+                _buildTelemetryRow(
+                  'BASE (CANVAS)',
+                  _resolution(
+                    obsState.stats.baseWidth,
+                    obsState.stats.baseHeight,
+                  ),
+                ),
                 const Divider(height: 14, color: AppColors.surfaceBorder),
-                _buildTelemetryRow('NETWORK BITRATE', '${obsState.stats.kbitsPerSec} kbps'),
+                _buildTelemetryRow(
+                  'OUTPUT (SCALED)',
+                  _resolution(
+                    obsState.stats.outputWidth,
+                    obsState.stats.outputHeight,
+                  ),
+                ),
                 const Divider(height: 14, color: AppColors.surfaceBorder),
-                _buildTelemetryRow('DROPPED FRAMES', '${obsState.stats.droppedFrames} frames'),
+                _buildTelemetryRow(
+                  'CONFIGURED FPS',
+                  _measurement(obsState.stats.configuredFps, 'FPS', 2),
+                ),
+                const Divider(height: 14, color: AppColors.surfaceBorder),
+                _buildTelemetryRow(
+                  'ACTIVE FPS',
+                  _measurement(obsState.stats.activeFps, 'FPS', 2),
+                ),
+                const Divider(height: 14, color: AppColors.surfaceBorder),
+                _buildTelemetryRow(
+                  'CPU USAGE',
+                  _measurement(obsState.stats.cpuUsage, '%', 1),
+                ),
+                const Divider(height: 14, color: AppColors.surfaceBorder),
+                _buildTelemetryRow(
+                  'MEMORY USAGE',
+                  _measurement(obsState.stats.memoryUsage, 'MB', 1),
+                ),
+                const Divider(height: 14, color: AppColors.surfaceBorder),
+                _buildTelemetryRow(
+                  'FRAME RENDER TIME',
+                  _measurement(obsState.stats.averageFrameTimeMs, 'ms', 2),
+                ),
+                const Divider(height: 14, color: AppColors.surfaceBorder),
+                _buildTelemetryRow(
+                  'OBS UPLOAD TRAFFIC',
+                  obsState.stats.hasUploadSample
+                      ? '${(obsState.stats.uploadBytesPerSecond / 1000000).toStringAsFixed(3)} MB/s'
+                      : '—',
+                ),
+                const Divider(height: 14, color: AppColors.surfaceBorder),
+                _buildTelemetryRow(
+                  'OBS DATA UPLOADED',
+                  obsState.stats.uploadedBytes != null
+                      ? '${(obsState.stats.uploadedBytes! / 1000000).toStringAsFixed(2)} MB'
+                      : '—',
+                ),
+                const Divider(height: 14, color: AppColors.surfaceBorder),
+                _buildTelemetryRow(
+                  'RENDERING LAG',
+                  _frameDrops(
+                    obsState.stats.renderSkippedFrames,
+                    obsState.stats.renderTotalFrames,
+                  ),
+                ),
+                const Divider(height: 14, color: AppColors.surfaceBorder),
+                _buildTelemetryRow(
+                  'ENCODING LAG',
+                  _frameDrops(
+                    obsState.stats.outputSkippedFrames,
+                    obsState.stats.outputTotalFrames,
+                  ),
+                ),
+                const Divider(height: 14, color: AppColors.surfaceBorder),
+                _buildTelemetryRow(
+                  'DROPPED (NETWORK)',
+                  _frameDrops(
+                    obsState.stats.droppedFrames,
+                    obsState.stats.totalStreamFrames,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1639,11 +2179,17 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceElevated,
                         borderRadius: BorderRadius.circular(2),
-                        border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
+                        border: Border.all(
+                          color: AppColors.surfaceBorder,
+                          width: 1.0,
+                        ),
                       ),
                       child: Text(
                         count.toString(),
@@ -1673,26 +2219,44 @@ class _ConnectionSettingsScreenState extends ConsumerState<ConnectionSettingsScr
     );
   }
 
+  String _measurement(double? value, String unit, int decimals) => value == null
+      ? '—'
+      : '${value.toStringAsFixed(decimals)}${unit == '%' ? '' : ' '}$unit';
+
+  String _resolution(int? width, int? height) =>
+      width == null || height == null ? '—' : '$width × $height';
+
+  String _frameDrops(int? skipped, int? total) =>
+      skipped == null || total == null
+      ? '—'
+      : Formatters.formatDroppedFrames(skipped, total);
+
   Widget _buildTelemetryRow(String label, String value) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-            color: AppColors.textSecondary,
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: AppColors.textSecondary,
+            ),
           ),
         ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 11.5,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
       ],

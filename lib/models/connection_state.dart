@@ -59,6 +59,8 @@ extension StreamingSoftwareExtension on StreamingSoftware {
 }
 
 class ObsConnectionProfile {
+  String get addressLabel => host.contains('://') ? host : '$host:$port';
+
   final String id;
   final String name;
   final String host;
