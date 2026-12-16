@@ -4,14 +4,35 @@ import 'package:obscontrol_app/core/constants/app_colors.dart';
 import 'package:obscontrol_app/core/constants/app_theme.dart';
 import 'package:obscontrol_app/models/obs_audio_source.dart';
 import 'package:obscontrol_app/ui/widgets/audio_horizontal_channel_strip.dart';
-import 'package:obscontrol_app/ui/widgets/grid_count_selector.dart';
 import 'package:obscontrol_app/ui/widgets/obs_disconnected_prompt.dart';
 import 'package:obscontrol_app/ui/widgets/safe_action_dialog.dart';
-import 'package:obscontrol_app/ui/widgets/scene_monitor_header.dart';
 import 'package:obscontrol_app/ui/widgets/vu_meter_bar.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Primary actions, selected tabs and focus use the orange accent',
+    (tester) async {
+      final theme = AppTheme.darkTheme;
+      const accent = Color(0xFFFF5C00);
+      expect(theme.colorScheme.primary, accent);
+      expect(
+        theme.filledButtonTheme.style!.backgroundColor!.resolve({}),
+        accent,
+      );
+      expect(
+        theme.navigationBarTheme.labelTextStyle!.resolve({
+          WidgetState.selected,
+        })!.color,
+        accent,
+      );
+      expect(
+        theme.inputDecorationTheme.focusedBorder!.borderSide.color,
+        accent,
+      );
+    },
+  );
 
   group('VuMeterBar Widget Tests', () {
     testWidgets('renders VuMeterBar with correct dimensions and bounds', (
@@ -53,38 +74,6 @@ void main() {
       );
 
       expect(find.byType(VuMeterBar), findsOneWidget);
-    });
-  });
-
-  group('GridCountSelector Widget Tests', () {
-    testWidgets('renders count options and fires selection on tap', (
-      WidgetTester tester,
-    ) async {
-      int selected = 4;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: Scaffold(
-            body: Center(
-              child: GridCountSelector(
-                selectedCount: selected,
-                onSelectCount: (val) => selected = val,
-                counts: const [4, 8],
-              ),
-            ),
-          ),
-        ),
-      );
-
-      expect(find.text('4'), findsOneWidget);
-      expect(find.text('8'), findsOneWidget);
-
-      // Tap '8' option
-      await tester.tap(find.text('8'));
-      await tester.pumpAndSettle();
-
-      expect(selected, 8);
     });
   });
 
@@ -180,33 +169,6 @@ void main() {
     });
   });
 
-  group('SceneMonitorHeader Widget Tests', () {
-    testWidgets(
-      'renders section label and grid count selector with optional trailing',
-      (WidgetTester tester) async {
-        int count = 4;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.darkTheme,
-            home: Scaffold(
-              body: SceneMonitorHeader(
-                label: 'ACTIVE SCENE FEEDS',
-                gridCount: count,
-                onSelectCount: (val) => count = val,
-                trailing: const Text('CUSTOM TRAILING'),
-              ),
-            ),
-          ),
-        );
-
-        expect(find.text('ACTIVE SCENE FEEDS'), findsOneWidget);
-        expect(find.text('CUSTOM TRAILING'), findsOneWidget);
-        expect(find.byType(GridCountSelector), findsOneWidget);
-      },
-    );
-  });
-
   group('ObsDisconnectedPrompt Widget Tests', () {
     testWidgets(
       'renders prompt icon, title, description and triggers onConnect',
@@ -236,7 +198,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('QUICK CONNECT'), findsOneWidget);
-        expect(find.text('HOW TO CONNECT? SETUP GUIDE'), findsOneWidget);
+        expect(find.text('Connection guide'), findsOneWidget);
 
         await tester.tap(find.text('QUICK CONNECT'));
         await tester.pump();
@@ -286,6 +248,8 @@ void main() {
         await tester.tap(find.byIcon(Icons.volume_up_rounded));
         await tester.pump();
         expect(muteTapped, isTrue);
+        await tester.tapAt(tester.getCenter(find.byType(Slider)));
+        expect(changedVol, lessThan(0.85));
       },
     );
   });

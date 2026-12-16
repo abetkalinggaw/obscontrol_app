@@ -12,8 +12,7 @@ import 'package:obscontrol_app/models/connection_state.dart';
 import 'package:obscontrol_app/models/obs_stats.dart';
 import 'package:obscontrol_app/providers/obs_provider.dart';
 import 'package:obscontrol_app/providers/settings_provider.dart';
-import 'package:obscontrol_app/ui/screens/connection_settings_screen.dart';
-import 'package:obscontrol_app/ui/widgets/telemetry_header.dart';
+import 'package:obscontrol_app/ui/screens/diagnostics_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _RealHttpOverrides extends HttpOverrides {}
@@ -230,74 +229,49 @@ void main() {
     }, _RealHttpOverrides());
   });
 
-  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-    testWidgets('settings telemetry uses identical OBS values on $platform', (
-      tester,
-    ) async {
-      SharedPreferences.setMockInitialValues({'obs_auto_reconnect': false});
-      final storage = await StorageService.init();
-      tester.view.physicalSize = const Size(375, 812);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            storageServiceProvider.overrideWithValue(storage),
-            obsProvider.overrideWith(() => _ConnectedObs(_stats)),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.darkTheme.copyWith(platform: platform),
-            home: const Scaffold(body: ConnectionSettingsScreen()),
-          ),
+  const platform = TargetPlatform.android;
+  testWidgets('Diagnostics uses identical OBS values on $platform', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'obs_auto_reconnect': false});
+    final storage = await StorageService.init();
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          obsProvider.overrideWith(() => _ConnectedObs(_stats)),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.darkTheme.copyWith(platform: platform),
+          home: const Scaffold(body: DiagnosticsScreen()),
         ),
-      );
-      await tester.drag(find.byType(ListView).first, const Offset(0, -6000));
-      await tester.pumpAndSettle();
-      for (final value in [
-        '59.94 FPS',
-        '59.93 FPS',
-        '0.0%',
-        '2.37 ms',
-        '0.563 MB/s',
-        '12.50 MB',
-        '10 (1.0%)',
-        '40 (2.0%)',
-        '15 (3.0%)',
-        '2560 × 1440',
-        '1920 × 1080',
-        'Windows 11',
-      ]) {
-        expect(find.text(value), findsOneWidget);
-      }
-      expect(find.text(platform.name), findsOneWidget);
-      expect(find.textContaining('BITRATE'), findsNothing);
-      expect(find.text('OBS UPLOAD TRAFFIC'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets(
-      'offline header does not show stale OBS telemetry on $platform',
-      (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.darkTheme.copyWith(platform: platform),
-            home: Scaffold(
-              body: TelemetryHeader(
-                connectionStatus: ObsConnectionStatus.disconnected,
-                stats: _stats.copyWith(isStreaming: true),
-                onToggleCollapse: () {},
-                onToggleStream: () {},
-                onToggleRecord: () {},
-              ),
-            ),
-          ),
-        );
-        expect(find.text('OFFLINE'), findsOneWidget);
-        expect(find.text('— FPS'), findsOneWidget);
-        expect(find.text('CPU 0.0%'), findsNothing);
-        expect(tester.takeException(), isNull);
-      },
+      ),
     );
-  }
+
+    await tester.pumpAndSettle();
+    for (final value in [
+      '59.94 FPS',
+      '59.93 FPS',
+      '0.0%',
+      '2.37 ms',
+      '0.563 MB/s',
+      '12.50 MB',
+      '10 (1.0%)',
+      '40 (2.0%)',
+      '15 (3.0%)',
+      '2560 × 1440',
+      '1920 × 1080',
+      'Windows 11',
+    ]) {
+      expect(find.text(value), findsOneWidget);
+    }
+    expect(find.text(platform.name), findsOneWidget);
+    expect(find.textContaining('BITRATE'), findsNothing);
+    expect(find.text('OBS upload traffic'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

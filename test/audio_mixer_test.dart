@@ -15,7 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets(
-    'AudioMixerScreen supports icon-only view toggling between vertical and horizontal views',
+    'AudioMixerScreen supports view toggling between vertical and horizontal views',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -31,9 +31,7 @@ void main() {
               container = ProviderScope.containerOf(context);
               return MaterialApp(
                 theme: AppTheme.darkTheme,
-                home: const Scaffold(
-                  body: AudioMixerScreen(),
-                ),
+                home: const Scaffold(body: AudioMixerScreen()),
               );
             },
           ),
@@ -41,9 +39,9 @@ void main() {
       );
 
       // Simulate connected OBS state with audio channels
-      container.read(obsProvider.notifier).setMockState(
-        status: ObsConnectionStatus.connected,
-      );
+      container
+          .read(obsProvider.notifier)
+          .setMockState(status: ObsConnectionStatus.connected);
 
       final obsService = container.read(obsWebSocketServiceProvider);
       obsService.onAudioSourcesUpdated?.call([
@@ -65,33 +63,17 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // View selector buttons should be icon-only (no 'VERT' or 'HORIZ' text labels)
-      expect(find.text('VERT'), findsNothing);
-      expect(find.text('HORIZ'), findsNothing);
-      expect(find.text('2 CHANNELS'), findsOneWidget);
-
-      // Verify view mode icon buttons exist
-      expect(find.byIcon(Icons.view_week_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.table_rows_rounded), findsOneWidget);
-
-      // Default view should be vertical (AudioChannelStrip)
-      expect(find.byType(AudioChannelStrip), findsNWidgets(2));
-      expect(find.byType(AudioHorizontalChannelStrip), findsNothing);
-
-      // Tap horizontal view icon button
-      await tester.tap(find.byIcon(Icons.table_rows_rounded));
-      await tester.pumpAndSettle();
-
-      // Should now render horizontal strips (AudioHorizontalChannelStrip)
       expect(find.byType(AudioHorizontalChannelStrip), findsNWidgets(2));
-      expect(find.byType(AudioChannelStrip), findsNothing);
-
-      // Tap vertical view icon button
-      await tester.tap(find.byIcon(Icons.view_week_rounded));
+      await tester.tap(find.byTooltip('Mixer options'));
       await tester.pumpAndSettle();
-
+      await tester.tap(find.text('Show vertical faders'));
+      await tester.pumpAndSettle();
       expect(find.byType(AudioChannelStrip), findsNWidgets(2));
-      expect(find.byType(AudioHorizontalChannelStrip), findsNothing);
+      await tester.tap(find.byTooltip('Mixer options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show rows'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AudioHorizontalChannelStrip), findsNWidgets(2));
     },
   );
 
@@ -112,18 +94,16 @@ void main() {
               container = ProviderScope.containerOf(context);
               return MaterialApp(
                 theme: AppTheme.darkTheme,
-                home: const Scaffold(
-                  body: AudioMixerScreen(),
-                ),
+                home: const Scaffold(body: AudioMixerScreen()),
               );
             },
           ),
         ),
       );
 
-      container.read(obsProvider.notifier).setMockState(
-        status: ObsConnectionStatus.connected,
-      );
+      container
+          .read(obsProvider.notifier)
+          .setMockState(status: ObsConnectionStatus.connected);
 
       final obsService = container.read(obsWebSocketServiceProvider);
       obsService.onAudioSourcesUpdated?.call([
@@ -134,59 +114,64 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('3 CHANNELS'), findsOneWidget);
-      expect(find.byType(AudioChannelStrip), findsNWidgets(3));
+      expect(find.byType(AudioHorizontalChannelStrip), findsNWidgets(3));
 
       // Tap the channel visibility button
-      await tester.tap(find.byTooltip('Show/Hide Audio Channels'));
+      await tester.tap(find.byTooltip('Mixer options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Channel visibility'));
       await tester.pumpAndSettle();
 
       // Modal sheet should appear
       expect(find.byType(AudioChannelVisibilitySheet), findsOneWidget);
-      expect(find.text('AUDIO CHANNEL VISIBILITY'), findsOneWidget);
+      expect(find.text('Channels'), findsOneWidget);
       expect(find.text('3 of 3 visible'), findsOneWidget);
 
       // Tap 'Spotify Music' in the sheet list to hide it
-      await tester.tap(find.descendant(
-        of: find.byType(AudioChannelVisibilitySheet),
-        matching: find.text('Spotify Music'),
-      ));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AudioChannelVisibilitySheet),
+          matching: find.text('Spotify Music'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('2 of 3 visible'), findsOneWidget);
 
-      // Tap DONE to close sheet
-      await tester.tap(find.text('DONE'));
+      // Tap Done to close sheet
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
       // Mixer header should now indicate 2/3 channels
-      expect(find.text('2/3 CHANNELS'), findsOneWidget);
-      expect(find.byType(AudioChannelStrip), findsNWidgets(2));
+
+      expect(find.byType(AudioHorizontalChannelStrip), findsNWidgets(2));
       expect(find.text('Spotify Music'), findsNothing);
       expect(find.text('Mic/Aux'), findsOneWidget);
       expect(find.text('Desktop Audio'), findsOneWidget);
 
-      // Open sheet again and tap HIDE ALL
-      await tester.tap(find.byTooltip('Show/Hide Audio Channels'));
+      // Open sheet again and tap Hide all
+      await tester.tap(find.byTooltip('Mixer options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Channel visibility'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('HIDE ALL'));
+      await tester.tap(find.text('Hide all'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('DONE'));
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
       // All channels hidden empty state
-      expect(find.text('All Channels Hidden'), findsOneWidget);
-      expect(find.byType(AudioChannelStrip), findsNothing);
+      expect(find.text('All channels hidden'), findsOneWidget);
+      expect(find.byType(AudioHorizontalChannelStrip), findsNothing);
 
       // Tap SHOW ALL from the empty state
-      await tester.tap(find.text('SHOW ALL'));
+      await tester.tap(find.text('Show all'));
       await tester.pumpAndSettle();
 
       // All 3 channels should be back
-      expect(find.text('3 CHANNELS'), findsOneWidget);
-      expect(find.byType(AudioChannelStrip), findsNWidgets(3));
+
+      expect(find.byType(AudioHorizontalChannelStrip), findsNWidgets(3));
     },
   );
 }

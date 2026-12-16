@@ -1,36 +1,22 @@
 import 'package:flutter/material.dart';
 
-/// Flat Precision Design System Color Palette.
-///
-/// Built on high-contrast dark surfaces, solid flat panels, crisp hairline
-/// borders, and clear flat signal tallies. Zero skeuomorphism, zero blurry glass,
-/// zero fuzzy shadows.
 class AppColors {
   AppColors._();
 
-  // Foundation Neutrals (Refined Obsidian & Muted Slate)
-  static const Color background = Color(0xFF0F1015);
-  static const Color backgroundDeep = Color(0xFF0A0B0E);
-  static const Color obsidianBase = background;
-  static const Color surface = Color(0xFF16181F);
-  static const Color surfaceElevated = Color(0xFF1E212B);
-  static const Color surfaceBorder = Color(0xFF282C37);
-  static const Color surfaceBorderBold = Color(0xFF383E4E);
-  static const Color surfaceBorderActive = surfaceBorderBold;
-
-  // Broadcast Signal Tallies (Flat Minimalist Precision)
-  static const Color liveRed = Color(0xFFD95D5D); // Crimson — Program / Live Transmission
-  static const Color previewAmber = Color(0xFFD49B44); // Ochre — Preview / Standby Staging
-  static const Color accentCyan = Color(0xFF4CA6B8); // Slate Cyan — Active Interactive Controls
-
-  // Functional Aliases
-  static const Color primary = liveRed;
-
-  // Auxiliary Functional Accents (Muted & Balanced)
-  static const Color connectedGreen = Color(0xFF4FA878); // Muted Sage Emerald — Connection State
-  static const Color accentBlue = Color(0xFF5680B8); // Muted Slate Denim
-  static const Color accentPurple = Color(0xFF8572A8); // Muted Dusk Lavender
-  static const Color accentOrange = Color(0xFFC87848); // Muted Terracotta
+  static const background = Color(0xFF121518);
+  static const backgroundDeep = Color(0xFF0B0E10);
+  static const obsidianBase = background;
+  static const surface = Color(0xFF1C2126);
+  static const surfaceElevated = Color(0xFF272E36);
+  static const surfaceBorder = Color(0xFF343D47);
+  static const surfaceBorderBold = Color(0xFF475460);
+  static const surfaceBorderActive = surfaceBorderBold;
+  static const liveRed = Color(0xFFFF7479);
+  static const previewAmber = Color(0xFFFFC263);
+  static const primary = Color(0xFFFF5C00);
+  static const connectedGreen = Color(0xFF68D6A3);
+  static const accentPurple = Color(0xFFB9A3ED);
+  static const accentOrange = previewAmber;
 
   // Audio VU Meter Levels (Muted Solid Signal Steps)
   static const Color vuGreen = Color(0xFF4FA878);
@@ -38,9 +24,9 @@ class AppColors {
   static const Color vuRed = Color(0xFFD95D5D);
 
   // High-Contrast Typography & Metadata
-  static const Color textPrimary = Color(0xFFECEFF4); // Soft Chalk White
-  static const Color textSecondary = Color(0xFF909AA8); // Muted Cool Slate
-  static const Color textMuted = Color(0xFF5D6675); // Quiet Metadata Slate
+  static const Color textPrimary = Color(0xFFF3F5F6); // Soft Chalk White
+  static const Color textSecondary = Color(0xFFB0BBC6); // Muted Cool Slate
+  static const Color textMuted = Color(0xFF95A3B1); // Quiet Metadata Slate
 
   // Flat structural transitions (solid muted tones)
   static const LinearGradient liveGradient = LinearGradient(

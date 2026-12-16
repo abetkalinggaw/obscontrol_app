@@ -25,14 +25,17 @@ class ObsStats {
   final int? outputSkippedFrames;
 
   // Streaming state
+  final bool streamKnown;
   final bool isStreaming;
   final int streamTimecodeSeconds;
   final int uploadBytesPerSecond;
   final int? uploadedBytes;
+  final bool networkDropping;
   final int? droppedFrames;
   final int? totalStreamFrames;
 
   // Recording state
+  final bool recordKnown;
   final bool isRecording;
   final bool isRecordingPaused;
   final int recordTimecodeSeconds;
@@ -41,6 +44,7 @@ class ObsStats {
   final bool isReplayBufferActive;
 
   // Studio Mode
+  final bool studioKnown;
   final bool studioModeEnabled;
   final String currentProgramScene;
   final String currentPreviewScene;
@@ -65,20 +69,29 @@ class ObsStats {
     this.renderSkippedFrames,
     this.outputTotalFrames,
     this.outputSkippedFrames,
-    this.isStreaming = false,
+    bool? isStreaming,
+    bool? streamKnown,
     this.streamTimecodeSeconds = 0,
     this.uploadBytesPerSecond = 0,
     this.uploadedBytes,
+    this.networkDropping = false,
     this.droppedFrames,
     this.totalStreamFrames,
-    this.isRecording = false,
+    bool? isRecording,
+    bool? recordKnown,
     this.isRecordingPaused = false,
     this.recordTimecodeSeconds = 0,
     this.isReplayBufferActive = false,
-    this.studioModeEnabled = false,
+    bool? studioModeEnabled,
+    bool? studioKnown,
     this.currentProgramScene = '',
     this.currentPreviewScene = '',
-  });
+  }) : isStreaming = isStreaming ?? false,
+       streamKnown = streamKnown ?? (isStreaming != null),
+       isRecording = isRecording ?? false,
+       recordKnown = recordKnown ?? (isRecording != null),
+       studioModeEnabled = studioModeEnabled ?? false,
+       studioKnown = studioKnown ?? (studioModeEnabled != null);
 
   ObsStats copyWith({
     String? obsVersion,
@@ -101,16 +114,20 @@ class ObsStats {
     int? outputTotalFrames,
     int? outputSkippedFrames,
     bool? isStreaming,
+    bool? streamKnown,
     int? streamTimecodeSeconds,
     int? uploadBytesPerSecond,
     int? uploadedBytes,
+    bool? networkDropping,
     int? droppedFrames,
     int? totalStreamFrames,
     bool? isRecording,
+    bool? recordKnown,
     bool? isRecordingPaused,
     int? recordTimecodeSeconds,
     bool? isReplayBufferActive,
     bool? studioModeEnabled,
+    bool? studioKnown,
     String? currentProgramScene,
     String? currentPreviewScene,
   }) {
@@ -134,18 +151,23 @@ class ObsStats {
       renderSkippedFrames: renderSkippedFrames ?? this.renderSkippedFrames,
       outputTotalFrames: outputTotalFrames ?? this.outputTotalFrames,
       outputSkippedFrames: outputSkippedFrames ?? this.outputSkippedFrames,
+      streamKnown: streamKnown ?? (isStreaming != null || this.streamKnown),
       isStreaming: isStreaming ?? this.isStreaming,
       streamTimecodeSeconds:
           streamTimecodeSeconds ?? this.streamTimecodeSeconds,
       uploadBytesPerSecond: uploadBytesPerSecond ?? this.uploadBytesPerSecond,
       uploadedBytes: uploadedBytes ?? this.uploadedBytes,
+      networkDropping: networkDropping ?? this.networkDropping,
       droppedFrames: droppedFrames ?? this.droppedFrames,
       totalStreamFrames: totalStreamFrames ?? this.totalStreamFrames,
+      recordKnown: recordKnown ?? (isRecording != null || this.recordKnown),
       isRecording: isRecording ?? this.isRecording,
       isRecordingPaused: isRecordingPaused ?? this.isRecordingPaused,
       recordTimecodeSeconds:
           recordTimecodeSeconds ?? this.recordTimecodeSeconds,
       isReplayBufferActive: isReplayBufferActive ?? this.isReplayBufferActive,
+      studioKnown:
+          studioKnown ?? (studioModeEnabled != null || this.studioKnown),
       studioModeEnabled: studioModeEnabled ?? this.studioModeEnabled,
       currentProgramScene: currentProgramScene ?? this.currentProgramScene,
       currentPreviewScene: currentPreviewScene ?? this.currentPreviewScene,

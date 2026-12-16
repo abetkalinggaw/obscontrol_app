@@ -21,6 +21,7 @@ migrate_working_dir/
 .agent/
 .gemini/
 .impeccable/
+REDESIGN_PLAN.md
 DESIGN.md
 PRODUCT.md
 docs/

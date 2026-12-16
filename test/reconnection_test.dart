@@ -23,67 +23,67 @@ void main() {
       expect(storageService.getAutoReconnect(), isTrue);
     });
 
-    test('SettingsNotifier updateActiveProfileConnection updates active profile', () async {
-      final container = ProviderContainer(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storageService),
-        ],
-      );
+    test(
+      'SettingsNotifier updateActiveProfileConnection updates active profile',
+      () async {
+        final container = ProviderContainer(
+          overrides: [storageServiceProvider.overrideWithValue(storageService)],
+        );
 
-      final notifier = container.read(settingsProvider.notifier);
-      await notifier.updateActiveProfileConnection(
-        host: '192.168.1.150',
-        port: 4455,
-        password: 'secure_password',
-        software: StreamingSoftware.obsStudio,
-      );
+        final notifier = container.read(settingsProvider.notifier);
+        await notifier.updateActiveProfileConnection(
+          host: '192.168.1.150',
+          port: 4455,
+          password: 'secure_password',
+          software: StreamingSoftware.obsStudio,
+        );
 
-      final state = container.read(settingsProvider);
-      final active = state.activeProfile;
+        final state = container.read(settingsProvider);
+        final active = state.activeProfile!;
 
-      expect(active.host, '192.168.1.150');
-      expect(active.port, 4455);
-      expect(active.password, 'secure_password');
-      expect(active.software, StreamingSoftware.obsStudio);
-    });
+        expect(active.host, '192.168.1.150');
+        expect(active.port, 4455);
+        expect(active.password, 'secure_password');
+        expect(active.software, StreamingSoftware.obsStudio);
+      },
+    );
 
-    test('SettingsNotifier matches existing profile and switches activeProfileId', () async {
-      final container = ProviderContainer(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storageService),
-        ],
-      );
+    test(
+      'SettingsNotifier matches existing profile and switches activeProfileId',
+      () async {
+        final container = ProviderContainer(
+          overrides: [storageServiceProvider.overrideWithValue(storageService)],
+        );
 
-      final notifier = container.read(settingsProvider.notifier);
-      final p1 = ObsConnectionProfile(
-        id: 'laptop_vmix',
-        name: 'Laptop vMix',
-        host: '192.168.1.200',
-        port: 8088,
-        password: '',
-        software: StreamingSoftware.vmix,
-        lastUsed: DateTime.now(),
-      );
-      await notifier.saveProfile(p1);
+        final notifier = container.read(settingsProvider.notifier);
+        final p1 = ObsConnectionProfile(
+          id: 'laptop_vmix',
+          name: 'Laptop vMix',
+          host: '192.168.1.200',
+          port: 8088,
+          password: '',
+          software: StreamingSoftware.vmix,
+          lastUsed: DateTime.now(),
+        );
+        await notifier.saveProfile(p1);
 
-      // Now quick connect to that same machine
-      await notifier.updateActiveProfileConnection(
-        host: '192.168.1.200',
-        port: 8088,
-        password: 'vmix_pw',
-        software: StreamingSoftware.vmix,
-      );
+        // Now quick connect to that same machine
+        await notifier.updateActiveProfileConnection(
+          host: '192.168.1.200',
+          port: 8088,
+          password: 'vmix_pw',
+          software: StreamingSoftware.vmix,
+        );
 
-      final state = container.read(settingsProvider);
-      expect(state.activeProfileId, 'laptop_vmix');
-      expect(state.activeProfile.password, 'vmix_pw');
-    });
+        final state = container.read(settingsProvider);
+        expect(state.activeProfileId, 'laptop_vmix');
+        expect(state.activeProfile!.password, 'vmix_pw');
+      },
+    );
 
     test('ObsNotifier disconnect tracks explicit user disconnection', () {
       final container = ProviderContainer(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storageService),
-        ],
+        overrides: [storageServiceProvider.overrideWithValue(storageService)],
       );
 
       final obsNotifier = container.read(obsProvider.notifier);
@@ -93,12 +93,12 @@ void main() {
       expect(obsNotifier.userExplicitlyDisconnected, isTrue);
     });
 
-    testWidgets('ObsControlApp mounts and registers lifecycle observer', (tester) async {
+    testWidgets('ObsControlApp mounts and registers lifecycle observer', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            storageServiceProvider.overrideWithValue(storageService),
-          ],
+          overrides: [storageServiceProvider.overrideWithValue(storageService)],
           child: const ObsControlApp(),
         ),
       );

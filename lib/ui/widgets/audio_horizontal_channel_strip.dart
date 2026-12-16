@@ -25,25 +25,6 @@ class AudioHorizontalChannelStrip extends StatelessWidget {
     required this.onToggleMute,
   });
 
-  IconData _getSourceIcon(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('mic') || lower.contains('aux')) {
-      return Icons.mic_none_rounded;
-    }
-    if (lower.contains('spotify') ||
-        lower.contains('music') ||
-        lower.contains('bgm')) {
-      return Icons.music_note_rounded;
-    }
-    if (lower.contains('discord') ||
-        lower.contains('call') ||
-        lower.contains('chat')) {
-      return Icons.headset_rounded;
-    }
-    if (lower.contains('game')) return Icons.sports_esports_rounded;
-    return Icons.volume_up_rounded;
-  }
-
   String _formatDb(double db) {
     if (db <= -60) return '-∞ dB';
     return '${db.toStringAsFixed(1)} dB';
@@ -52,233 +33,116 @@ class AudioHorizontalChannelStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMuted = source.muted;
-    final iconData = _getSourceIcon(source.name);
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(
-          color: isMuted
-              ? AppColors.liveRed.withValues(alpha: 0.6)
-              : AppColors.surfaceBorder,
-          width: 1.0,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ── Header: Icon + Name + dB readout + Mute Button ───────
-          Row(
-            children: [
-              Icon(
-                isMuted ? Icons.mic_off_rounded : iconData,
-                size: 13,
-                color: isMuted ? AppColors.liveRed : AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  source.name,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.2,
-                    color: AppColors.textPrimary,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    source.name,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              const SizedBox(width: 8),
-
-              // dB readout
-              Text(
-                isMuted ? 'MUTED' : _formatDb(source.volumeDb),
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  color: isMuted ? AppColors.liveRed : AppColors.textSecondary,
-                  letterSpacing: 0.3,
+                const SizedBox(width: 8),
+                Text(
+                  _formatDb(source.volumeDb),
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-
-              // Mute button
-              Semantics(
-                button: true,
-                label: isMuted
-                    ? 'Unmute ${source.name}'
-                    : 'Mute ${source.name}',
-                child: GestureDetector(
-                  onTap: () {
+                IconButton(
+                  tooltip: isMuted
+                      ? 'Unmute ${source.name}'
+                      : 'Mute ${source.name}',
+                  onPressed: () {
                     Haptics.medium();
                     onToggleMute();
                   },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isMuted
-                          ? AppColors.liveRed
-                          : AppColors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(
-                        color: isMuted
-                            ? AppColors.liveRed
-                            : AppColors.surfaceBorder,
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isMuted
-                              ? Icons.volume_off_rounded
-                              : Icons.volume_up_rounded,
-                          color: isMuted
-                              ? Colors.white
-                              : AppColors.textSecondary,
-                          size: 13,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          isMuted ? 'MUTED' : 'MUTE',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.5,
-                            color: isMuted
-                                ? Colors.white
-                                : AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                  icon: Icon(
+                    isMuted
+                        ? Icons.volume_off_rounded
+                        : Icons.volume_up_rounded,
+                    color: isMuted
+                        ? AppColors.previewAmber
+                        : AppColors.textPrimary,
                   ),
                 ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 6),
-
-          // ── Horizontal Stereo VU Meters (L & R) ───────────────────
-          Row(
-            children: [
-              const SizedBox(
-                width: 12,
-                child: Text(
-                  'L',
-                  style: TextStyle(
-                    fontSize: 7.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: SizedBox(
-                  height: 6,
-                  child: RepaintBoundary(
-                    child: _HorizontalVuBar(
-                      level: isMuted ? 0.0 : source.leftLevel,
-                      peak: isMuted ? 0.0 : source.peakHold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              const SizedBox(
-                width: 12,
-                child: Text(
-                  'R',
-                  style: TextStyle(
-                    fontSize: 7.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: SizedBox(
-                  height: 6,
-                  child: RepaintBoundary(
-                    child: _HorizontalVuBar(
-                      level: isMuted ? 0.0 : source.rightLevel,
-                      peak: isMuted ? 0.0 : source.peakHold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          // dB Scale tick markers under the VU meters
-          const Padding(
-            padding: EdgeInsets.only(left: 12, top: 1),
-            child: _HorizontalDbScale(),
-          ),
-
-          // ── Volume Fader Slider ───────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.only(left: 4, top: 2),
-            child: Row(
+              ],
+            ),
+            // ── Horizontal Stereo VU Meters (L & R) ───────────────────
+            Row(
               children: [
-                Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3.5,
-                      activeTrackColor: isMuted
-                          ? AppColors.textMuted
-                          : AppColors.accentCyan,
-                      inactiveTrackColor: AppColors.surfaceElevated,
-                      thumbColor: isMuted
-                          ? AppColors.textMuted
-                          : AppColors.textPrimary,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 6,
-                      ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 12,
-                      ),
-                      overlayColor: AppColors.accentCyan.withValues(alpha: 0.2),
-                    ),
-                    child: Slider.adaptive(
-                      value: source.volumeMul.clamp(0.0, 1.0),
-                      min: 0.0,
-                      max: 1.0,
-                      onChanged: onVolumeChanged,
+                const SizedBox(
+                  width: 12,
+                  child: Text(
+                    'L',
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textMuted,
                     ),
                   ),
                 ),
-                SizedBox(
-                  width: 36,
-                  child: Text(
-                    '${(source.volumeMul * 100).round()}%',
-                    textAlign: TextAlign.end,
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
-                      fontFamily: 'monospace',
+                Expanded(
+                  child: SizedBox(
+                    height: 6,
+                    child: RepaintBoundary(
+                      child: _HorizontalVuBar(
+                        level: isMuted ? 0.0 : source.leftLevel,
+                        peak: isMuted ? 0.0 : source.peakHold,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                const SizedBox(
+                  width: 12,
+                  child: Text(
+                    'R',
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: SizedBox(
+                    height: 6,
+                    child: RepaintBoundary(
+                      child: _HorizontalVuBar(
+                        level: isMuted ? 0.0 : source.rightLevel,
+                        peak: isMuted ? 0.0 : source.peakHold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // dB Scale tick markers under the VU meters
+            const Padding(
+              padding: EdgeInsets.only(left: 12, top: 1),
+              child: _HorizontalDbScale(),
+            ),
+
+            Semantics(
+              label: '${source.name} volume',
+              child: Slider(
+                value: source.volumeMul.clamp(0.0, 1.0),
+                onChanged: onVolumeChanged,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -43,166 +43,54 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
 
   @override
   Widget build(BuildContext context) {
+    const tabs = ['OBS', 'Streamlabs', 'vMix', 'Network'];
     return Dialog(
-      backgroundColor: AppColors.surface,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(6),
-        side: const BorderSide(color: AppColors.surfaceBorderBold, width: 1.5),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500, maxHeight: 680),
+      insetPadding: const EdgeInsets.all(16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Title Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 4,
-                    height: 18,
-                    margin: const EdgeInsets.only(right: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentCyan,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'HOW TO CONNECT',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8,
-                        fontSize: 14,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      size: 20,
-                      color: AppColors.textSecondary,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-            ),
-
-            // Tab Selector
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                    color: AppColors.surfaceBorder,
-                    width: 1.0,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Connection guide',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
-                child: Row(
+                const CloseButton(),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Flexible(
+              child: SingleChildScrollView(
+                key: ValueKey(_selectedTab),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildTabButton(0, 'OBS Studio'),
-                    _buildTabButton(1, 'Streamlabs'),
-                    _buildTabButton(2, 'vMix'),
-                    _buildTabButton(3, 'Network'),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final (i, tab) in tabs.indexed)
+                          ChoiceChip(
+                            selected: i == _selectedTab,
+                            showCheckmark: false,
+                            label: Text(tab),
+                            onSelected: (_) {
+                              Haptics.selection();
+                              setState(() => _selectedTab = i);
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _buildCurrentTabContent(),
                   ],
                 ),
               ),
             ),
-
-            const SizedBox(height: 12),
-
-            // Tab Content
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: _buildCurrentTabContent(),
-              ),
-            ),
-
-            // Bottom Action
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-              decoration: const BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: AppColors.surfaceBorder, width: 1),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentCyan,
-                      foregroundColor: AppColors.textPrimary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 10,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    child: const Text(
-                      'GOT IT',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.6,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTabButton(int index, String label) {
-    final isSelected = _selectedTab == index;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          Haptics.selection();
-          setState(() => _selectedTab = index);
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.accentCyan.withValues(alpha: 0.2)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(3),
-            border: isSelected
-                ? Border.all(color: AppColors.accentCyan, width: 1.2)
-                : Border.all(color: Colors.transparent, width: 1.2),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-              color: isSelected
-                  ? AppColors.accentCyan
-                  : AppColors.textSecondary,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
         ),
       ),
     );
@@ -228,7 +116,6 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
       children: [
         _buildInfoBanner(
           icon: Icons.info_outline_rounded,
-          color: AppColors.accentCyan,
           title: 'Built-in WebSocket v5',
           description: 'OBS Studio v28.0 and above includes WebSocket server support natively without installing any 3rd-party plugins.',
         ),
@@ -236,7 +123,7 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
         _buildStep(
           stepNumber: '1',
           title: 'Open OBS Studio on your PC or Mac',
-          detail: 'Make sure your computer and mobile device are connected to the same Wi-Fi network.',
+          detail: 'For a local connection, join the same network as your computer. For remote access, see Network.',
         ),
         _buildStep(
           stepNumber: '2',
@@ -258,7 +145,7 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
         _buildStep(
           stepNumber: '5',
           title: 'Connect Instantly',
-          detail: 'In this app, tap "Scan OBS WebSocket QR Code" to connect automatically in 1 second, or type your computer\'s IP address and tap CONNECT.',
+          detail: 'In this app, tap "Scan OBS QR code" to fill in the connection details, or type your computer\'s IP address and tap Connect.',
         ),
       ],
     );
@@ -270,7 +157,6 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
       children: [
         _buildInfoBanner(
           icon: Icons.live_tv_rounded,
-          color: const Color(0xFF31F7B6),
           title: 'Streamlabs Remote Access',
           description: 'Streamlabs utilizes the WebSocket v5 protocol for remote controller interaction.',
         ),
@@ -295,7 +181,7 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
         _buildStep(
           stepNumber: '4',
           title: 'Connect From Mobile',
-          detail: 'Select the "Streamlabs" tab in this app, enter your PC\'s local IP address and password, then tap CONNECT.',
+          detail: 'Select the "Streamlabs" tab in this app, enter your PC\'s local IP address and password, then tap Connect.',
         ),
       ],
     );
@@ -307,7 +193,6 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
       children: [
         _buildInfoBanner(
           icon: Icons.videocam_rounded,
-          color: AppColors.accentOrange,
           title: 'vMix Web Controller (REST/XML API)',
           description: 'vMix provides built-in HTTP Web Controller and API access directly on Windows.',
         ),
@@ -337,7 +222,7 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
         _buildStep(
           stepNumber: '5',
           title: 'Connect From Mobile',
-          detail: 'In this app, select the "vMix" tab, enter your vMix PC\'s local IP address, and tap CONNECT.',
+          detail: 'In this app, select the "vMix" tab, enter your vMix PC\'s local IP address, and tap Connect.',
         ),
       ],
     );
@@ -349,14 +234,12 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
       children: [
         _buildInfoBanner(
           icon: Icons.wifi_rounded,
-          color: AppColors.connectedGreen,
           title: 'Connect over the internet without a VPN',
           description: 'For free OBS access, run cloudflared tunnel --url http://127.0.0.1:4455 on the computer. In this app choose Cloudflare > Quick Tunnel (free), paste the generated URL, and enter your OBS WebSocket password. Enable authentication in OBS and keep the terminal open. No domain or Access credentials are needed. The URL changes when the tunnel restarts. For permanent OBS or vMix access, choose Cloudflare Access and configure a protected hostname and Service Auth credentials. No router port forwarding is needed.',
         ),
         const SizedBox(height: 14),
         _buildInfoBanner(
           icon: Icons.wifi_rounded,
-          color: AppColors.connectedGreen,
           title: 'Local Network Requirements',
           description: 'Your mobile device and PC must be on the same local network subnet (same Wi-Fi router).',
         ),
@@ -388,49 +271,30 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
 
   Widget _buildInfoBanner({
     required IconData icon,
-    required Color color,
     required String title,
     required String description,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.0),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 20, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: color,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  description,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.textSecondary,
-                    height: 1.35,
-                  ),
-                ),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          description,
+          style: Theme.of(context).dialogTheme.contentTextStyle,
+        ),
+      ],
     );
   }
 
@@ -440,84 +304,22 @@ class _ConnectionGuideDialogState extends State<ConnectionGuideDialog> {
     required String detail,
     String? pillHighlight,
   }) {
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 22,
-            height: 22,
-            margin: const EdgeInsets.only(top: 2, right: 10),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(3),
-              border: Border.all(
-                color: AppColors.surfaceBorderBold,
-                width: 1.0,
+          Text('$stepNumber. $title', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 4),
+          Text(detail, style: theme.dialogTheme.contentTextStyle),
+          if (pillHighlight != null)
+            Text(
+              pillHighlight,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: AppColors.primary,
               ),
             ),
-            alignment: Alignment.center,
-            child: Text(
-              stepNumber,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                color: AppColors.accentCyan,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  detail,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-                if (pillHighlight != null) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(3),
-                      border: Border.all(
-                        color: AppColors.surfaceBorder,
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Text(
-                      pillHighlight,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.previewAmber,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
         ],
       ),
     );

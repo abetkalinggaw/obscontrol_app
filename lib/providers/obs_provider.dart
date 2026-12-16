@@ -29,6 +29,34 @@ class ObsConnectionState {
     this.currentSoftware = StreamingSoftware.obsStudio,
   });
 
+  bool get connected => status == ObsConnectionStatus.connected;
+  bool get connecting => status == ObsConnectionStatus.connecting;
+
+  String get connectionLabel => switch (status) {
+    ObsConnectionStatus.connected => 'Connected',
+    ObsConnectionStatus.connecting => 'Checking ${currentSoftware.shortName}',
+    ObsConnectionStatus.error => 'Connection failed',
+    ObsConnectionStatus.disconnected => 'Disconnected',
+  };
+
+  String profileName(SettingsState settings) {
+    if (!connected && !connecting && status != ObsConnectionStatus.error) {
+      return settings.activeProfile?.displayName ?? 'Not connected';
+    }
+    return matchingProfile(settings)?.displayName ??
+        (currentHost.isEmpty ? currentSoftware.displayName : addressLabel);
+  }
+
+  ObsConnectionProfile? matchingProfile(SettingsState settings) => settings
+      .profiles
+      .where(
+        (p) =>
+            p.host == currentHost &&
+            p.port == currentPort &&
+            p.software == currentSoftware,
+      )
+      .firstOrNull;
+
   ObsConnectionState copyWith({
     ObsConnectionStatus? status,
     String? errorMessage,
@@ -56,6 +84,7 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
   int _connectionGeneration = 0;
   bool _userExplicitlyDisconnected = false;
 
+  int get session => _connectionGeneration;
   bool get userExplicitlyDisconnected => _userExplicitlyDisconnected;
 
   BroadcastService get activeService =>
@@ -78,6 +107,7 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
 
     obsService.onStatusChanged = (status, error) {
       if (state.currentSoftware != StreamingSoftware.vmix) {
+        if (status == ObsConnectionStatus.connecting) _connectionGeneration++;
         state = state.copyWith(
           status: status,
           errorMessage: error,
@@ -106,6 +136,7 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
 
     vmixService.onStatusChanged = (status, error) {
       if (state.currentSoftware == StreamingSoftware.vmix) {
+        if (status == ObsConnectionStatus.connecting) _connectionGeneration++;
         state = state.copyWith(
           status: status,
           errorMessage: error,
@@ -138,6 +169,11 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
   Future<void> connectCurrentProfile() async {
     final settings = ref.read(settingsProvider);
     final profile = settings.activeProfile;
+    if (profile == null) return;
+    await connectProfile(profile);
+  }
+
+  Future<void> connectProfile(ObsConnectionProfile profile) async {
     await connect(
       host: profile.host,
       port: profile.port,
@@ -146,6 +182,13 @@ class ObsNotifier extends Notifier<ObsConnectionState> {
       software: profile.software,
     );
   }
+
+  Future<void> retry() => connect(
+    host: state.currentHost,
+    port: state.currentPort,
+    software: state.currentSoftware,
+    password: _lastPassword,
+  );
 
   Future<void> connect({
     required String host,
@@ -296,8 +339,8 @@ final vmixHttpServiceProvider = Provider<VmixHttpService>((ref) {
 });
 
 final broadcastServiceProvider = Provider<BroadcastService>((ref) {
-  final obsState = ref.watch(obsProvider);
-  if (obsState.currentSoftware == StreamingSoftware.vmix) {
+  final software = ref.watch(obsProvider.select((s) => s.currentSoftware));
+  if (software == StreamingSoftware.vmix) {
     return ref.watch(vmixHttpServiceProvider);
   }
   return ref.watch(obsWebSocketServiceProvider);

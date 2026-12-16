@@ -23,21 +23,9 @@ class SettingsState {
     required this.keepScreenOn,
   });
 
-  ObsConnectionProfile get activeProfile {
-    return profiles.firstWhere(
-      (p) => p.id == activeProfileId,
-      orElse: () => profiles.isNotEmpty
-          ? profiles.first
-          : ObsConnectionProfile(
-              id: 'default',
-              name: 'Main Studio PC',
-              host: '192.168.1.100',
-              port: 4455,
-              password: '',
-              lastUsed: DateTime.now(),
-            ),
-    );
-  }
+  ObsConnectionProfile? get activeProfile =>
+      profiles.where((p) => p.id == activeProfileId).firstOrNull ??
+      profiles.firstOrNull;
 
   SettingsState copyWith({
     List<ObsConnectionProfile>? profiles,
@@ -73,14 +61,12 @@ class SettingsNotifier extends Notifier<SettingsState> {
         WakelockPlus.disable().catchError((_) {});
       }
     } catch (_) {}
+    final profiles = storage.loadProfiles();
     return SettingsState(
-      profiles: storage.loadProfiles(),
+      profiles: profiles,
       recentDevices: storage.loadRecentDevices(),
       activeProfileId:
-          storage.getActiveProfileId() ??
-          (storage.loadProfiles().isNotEmpty
-              ? storage.loadProfiles().first.id
-              : 'default'),
+          storage.getActiveProfileId() ?? profiles.firstOrNull?.id ?? '',
       hapticsEnabled: storage.getHapticsEnabled(),
       autoReconnect: storage.getAutoReconnect(),
       keepScreenOn: keepScreenOn,
@@ -104,22 +90,10 @@ class SettingsNotifier extends Notifier<SettingsState> {
   Future<void> deleteProfile(String profileId) async {
     final previous = state.profiles;
     final list = state.profiles.where((p) => p.id != profileId).toList();
-    if (list.isEmpty) {
-      list.add(
-        ObsConnectionProfile(
-          id: 'default',
-          name: 'Main Studio PC',
-          host: '192.168.1.100',
-          port: 4455,
-          password: '',
-          lastUsed: DateTime.now(),
-        ),
-      );
-    }
     await _storage.saveProfiles(list);
     final newActive = list.any((p) => p.id == state.activeProfileId)
         ? state.activeProfileId
-        : list.first.id;
+        : list.firstOrNull?.id ?? '';
     state = state.copyWith(profiles: list, activeProfileId: newActive);
     await _storage.setActiveProfileId(newActive);
     await _removeUnusedCredentials(previous);
@@ -137,7 +111,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
     required StreamingSoftware software,
     String? name,
   }) async {
-    final previous = state.profiles;
     final list = List<ObsConnectionProfile>.from(state.profiles);
 
     // Check if an existing profile matches this host, port, and software
@@ -156,35 +129,18 @@ class SettingsNotifier extends Notifier<SettingsState> {
       return;
     }
 
-    final activeId = state.activeProfileId;
-    final idx = list.indexWhere((p) => p.id == activeId);
-
-    if (idx != -1) {
-      final current = list[idx];
-      list[idx] = current.copyWith(
-        host: host,
-        port: port,
-        password: password,
-        software: software,
-        name: name ?? current.name,
-        lastUsed: DateTime.now(),
-      );
-    } else {
-      final newProfile = ObsConnectionProfile(
-        id: activeId.isNotEmpty ? activeId : 'default',
-        name: name ?? '${software.shortName} ($host)',
-        host: host,
-        port: port,
-        password: password,
-        software: software,
-        lastUsed: DateTime.now(),
-      );
-      list.add(newProfile);
-    }
-
-    await _storage.saveProfiles(list);
-    state = state.copyWith(profiles: list);
-    await _removeUnusedCredentials(previous);
+    // A one-off connection must never overwrite another saved studio.
+    final profile = ObsConnectionProfile(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: name ?? '${software.shortName} ($host)',
+      host: host,
+      port: port,
+      password: password,
+      software: software,
+      lastUsed: DateTime.now(),
+    );
+    await saveProfile(profile);
+    await setActiveProfile(profile.id);
   }
 
   Future<void> addRecentDevice(ObsConnectionProfile device) async {

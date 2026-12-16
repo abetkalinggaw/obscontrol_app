@@ -159,16 +159,16 @@ class AudioChannelStrip extends StatelessWidget {
                 trackHeight: 3,
                 activeTrackColor: isMuted
                     ? AppColors.textMuted
-                    : AppColors.accentCyan,
+                    : AppColors.primary,
                 inactiveTrackColor: AppColors.surfaceElevated,
                 thumbColor: isMuted
                     ? AppColors.textMuted
                     : AppColors.textPrimary,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-                overlayColor: AppColors.accentCyan.withValues(alpha: 0.2),
+                overlayColor: AppColors.primary.withValues(alpha: 0.2),
               ),
-              child: Slider.adaptive(
+              child: Slider(
                 value: source.volumeMul.clamp(0.0, 1.0),
                 min: 0.0,
                 max: 1.0,
@@ -189,7 +189,7 @@ class AudioChannelStrip extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 margin: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-                height: 28,
+                height: 48,
                 decoration: BoxDecoration(
                   color: isMuted
                       ? AppColors.liveRed

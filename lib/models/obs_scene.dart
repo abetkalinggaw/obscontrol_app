@@ -42,6 +42,13 @@ class ObsScene {
   final bool isPreview;
   final List<ObsSceneItem> items;
   final String? thumbnailBase64;
+  final DateTime? capturedAt;
+
+  bool get stale =>
+      capturedAt != null &&
+      DateTime.now().difference(capturedAt!) > const Duration(seconds: 4);
+
+  String? get currentFrame => stale ? null : thumbnailBase64;
 
   const ObsScene({
     required this.name,
@@ -50,6 +57,7 @@ class ObsScene {
     this.isPreview = false,
     this.items = const [],
     this.thumbnailBase64,
+    this.capturedAt,
   });
 
   ObsScene copyWith({
@@ -59,6 +67,7 @@ class ObsScene {
     bool? isPreview,
     List<ObsSceneItem>? items,
     String? thumbnailBase64,
+    DateTime? capturedAt,
   }) {
     return ObsScene(
       name: name ?? this.name,
@@ -66,6 +75,7 @@ class ObsScene {
       isProgram: isProgram ?? this.isProgram,
       isPreview: isPreview ?? this.isPreview,
       items: items ?? this.items,
+      capturedAt: capturedAt ?? this.capturedAt,
       thumbnailBase64: thumbnailBase64 ?? this.thumbnailBase64,
     );
   }

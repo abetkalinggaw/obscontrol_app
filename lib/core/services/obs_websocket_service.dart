@@ -304,12 +304,14 @@ class ObsWebSocketService implements BroadcastService {
         break;
 
       case 'StreamStateChanged':
+        if (eventData['outputActive'] is! bool) break;
         final active = eventData['outputActive'] as bool? ?? false;
         if (active != _currentStats.isStreaming) {
           _uploadTraffic.reset();
         }
         _currentStats = _currentStats.copyWith(
           uploadBytesPerSecond: 0,
+          networkDropping: false,
           hasUploadSample: !active,
           isStreaming: active,
           streamTimecodeSeconds: active
@@ -320,6 +322,7 @@ class ObsWebSocketService implements BroadcastService {
         break;
 
       case 'RecordStateChanged':
+        if (eventData['outputActive'] is! bool) break;
         final active = eventData['outputActive'] as bool? ?? false;
         final paused = eventData['outputPaused'] as bool? ?? false;
         _currentStats = _currentStats.copyWith(
@@ -480,6 +483,12 @@ class ObsWebSocketService implements BroadcastService {
   // -------------------------------------------------------------
   // Data Fetching
   // -------------------------------------------------------------
+  Future<void> refreshScenes() async {
+    if (_status != ObsConnectionStatus.connected) return;
+    await Future.wait([_fetchScenes(), _fetchStudioMode()]);
+    _fetchRealtimeMultiviewPreviews(immediate: true);
+  }
+
   Future<void> _fetchInitialState() async {
     await Future.wait([
       _fetchScenes(),
@@ -491,16 +500,22 @@ class ObsWebSocketService implements BroadcastService {
   }
 
   Future<void> _fetchStudioMode() async {
+    final session = _statsSession;
     try {
       final resp = await sendRequest('GetStudioModeEnabled');
-      final d = resp['responseData'] as Map<String, dynamic>?;
-      if (d != null) {
+      final d = _responseData(resp);
+      if (session == _statsSession &&
+          d != null &&
+          d['studioModeEnabled'] is bool) {
         final enabled = d['studioModeEnabled'] as bool? ?? false;
         _currentStats = _currentStats.copyWith(studioModeEnabled: enabled);
         if (enabled) {
           await _fetchCurrentPreviewScene();
         }
-        onStatsUpdated?.call(_currentStats);
+        if (session == _statsSession &&
+            _status == ObsConnectionStatus.connected) {
+          onStatsUpdated?.call(_currentStats);
+        }
       }
     } catch (e) {
       debugPrint('Error fetching studio mode: $e');
@@ -509,7 +524,12 @@ class ObsWebSocketService implements BroadcastService {
 
   Future<void> _fetchCurrentPreviewScene() async {
     try {
+      final session = _statsSession;
       final resp = await sendRequest('GetCurrentPreviewScene');
+      if (session != _statsSession ||
+          _status != ObsConnectionStatus.connected) {
+        return;
+      }
       final d = resp['responseData'] as Map<String, dynamic>?;
       if (d != null) {
         final previewName = d['currentPreviewSceneName'] as String? ?? '';
@@ -527,12 +547,15 @@ class ObsWebSocketService implements BroadcastService {
   }
 
   Future<void> _fetchScenes() async {
+    final session = _statsSession;
     final resp = await sendRequest('GetSceneList');
+    if (session != _statsSession || _status != ObsConnectionStatus.connected) {
+      return;
+    }
     final d = resp['responseData'] as Map<String, dynamic>?;
     if (d != null) {
       final currentProg = d['currentProgramSceneName'] as String? ?? '';
-      final currentPrev =
-          d['currentPreviewSceneName'] as String? ?? currentProg;
+      final currentPrev = d['currentPreviewSceneName'] as String? ?? '';
       final rawScenes = d['scenes'] as List? ?? [];
 
       _currentScenes = rawScenes.map((s) {
@@ -557,6 +580,7 @@ class ObsWebSocketService implements BroadcastService {
   }
 
   Future<void> _fetchAudioInputs() async {
+    final session = _statsSession;
     try {
       // 1. Query Special / Global Inputs from OBS (Desktop Audio 1-2, Mic/Aux 1-4)
       final specialResp = await sendRequest('GetSpecialInputs');
@@ -701,6 +725,10 @@ class ObsWebSocketService implements BroadcastService {
         return a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
 
+      if (session != _statsSession ||
+          _status != ObsConnectionStatus.connected) {
+        return;
+      }
       _currentAudioSources = verifiedSources;
       onAudioSourcesUpdated?.call(_currentAudioSources);
     } catch (e) {
@@ -775,9 +803,10 @@ class ObsWebSocketService implements BroadcastService {
     if (session != _statsSession || _status != ObsConnectionStatus.connected) {
       return;
     }
-    if (sd != null) {
+    if (sd != null && sd['outputActive'] is bool) {
       final active = sd['outputActive'] as bool? ?? false;
       final duration = (sd['outputDuration'] as num?)?.toInt();
+      final dropped = (sd['outputSkippedFrames'] as num?)?.toInt();
       final bytes = (sd['outputBytes'] as num?)?.toInt();
       int? uploadRate;
       if (active && bytes != null) {
@@ -795,12 +824,18 @@ class ObsWebSocketService implements BroadcastService {
         uploadBytesPerSecond: uploadRate ?? 0,
         uploadedBytes: bytes != null && bytes >= 0 ? bytes : null,
         hasUploadSample: uploadRate != null,
-        droppedFrames: (sd['outputSkippedFrames'] as num?)?.toInt(),
+        networkDropping:
+            active &&
+            _currentStats.isStreaming &&
+            dropped != null &&
+            dropped > (_currentStats.droppedFrames ?? dropped),
+        droppedFrames: dropped,
         totalStreamFrames: (sd['outputTotalFrames'] as num?)?.toInt(),
       );
     } else {
       _uploadTraffic.reset();
       _currentStats = _currentStats.copyWith(
+        streamKnown: false,
         hasUploadSample: false,
         uploadBytesPerSecond: 0,
       );
@@ -810,13 +845,15 @@ class ObsWebSocketService implements BroadcastService {
     if (session != _statsSession || _status != ObsConnectionStatus.connected) {
       return;
     }
-    if (rd != null) {
+    if (rd != null && rd['outputActive'] is bool) {
       _currentStats = _currentStats.copyWith(
         isRecording: rd['outputActive'] as bool? ?? false,
         isRecordingPaused: rd['outputPaused'] as bool? ?? false,
         recordTimecodeSeconds:
             ((rd['outputDuration'] as num?)?.toInt() ?? 0) ~/ 1000,
       );
+    } else {
+      _currentStats = _currentStats.copyWith(recordKnown: false);
     }
     onStatsUpdated?.call(_currentStats);
   }
@@ -881,6 +918,7 @@ class ObsWebSocketService implements BroadcastService {
       return;
     }
 
+    final session = _statsSession;
     _isFetchingPreviews = true;
     _previewLoopTimer?.cancel();
 
@@ -896,9 +934,8 @@ class ObsWebSocketService implements BroadcastService {
       }
 
       // 2. Add all scenes displayed in the multiview wall (up to 8 scenes)
-      for (final s in _currentScenes) {
+      for (final s in _currentScenes.take(8)) {
         targets.add(s.name);
-        if (targets.length >= 8) break;
       }
 
       // 3. If there are additional scenes beyond 8, include them in round-robin batches (up to 12 total targets)
@@ -916,6 +953,7 @@ class ObsWebSocketService implements BroadcastService {
 
       if (targets.isEmpty) return;
 
+      final capturedAt = DateTime.now();
       final updatedMap = <String, String>{};
       bool anyUpdated = false;
 
@@ -944,19 +982,27 @@ class ObsWebSocketService implements BroadcastService {
         }),
       );
 
+      if (session != _statsSession ||
+          _status != ObsConnectionStatus.connected) {
+        return;
+      }
       if (anyUpdated && _currentScenes.isNotEmpty) {
         _currentScenes = _currentScenes.map((s) {
           if (updatedMap.containsKey(s.name)) {
-            return s.copyWith(thumbnailBase64: updatedMap[s.name]);
+            return s.copyWith(
+              thumbnailBase64: updatedMap[s.name],
+              capturedAt: capturedAt,
+            );
           }
           return s;
         }).toList();
         onThumbnailsUpdated?.call(List.from(_currentScenes));
       }
     } finally {
-      _isFetchingPreviews = false;
+      if (session == _statsSession) _isFetchingPreviews = false;
 
-      if (_status == ObsConnectionStatus.connected) {
+      if (session == _statsSession &&
+          _status == ObsConnectionStatus.connected) {
         if (_pendingImmediatePreview) {
           _pendingImmediatePreview = false;
           _scheduleNextPreviewFrame(0);
@@ -1028,29 +1074,75 @@ class ObsWebSocketService implements BroadcastService {
   // -------------------------------------------------------------
   // Public OBS Operations
   // -------------------------------------------------------------
+  Future<void> _command(String type, [Map<String, dynamic>? data]) async {
+    if (_status != ObsConnectionStatus.connected) return;
+    final session = _statsSession;
+    final result = await sendRequest(type, data);
+    if (session != _statsSession ||
+        _status != ObsConnectionStatus.connected ||
+        (result['requestStatus'] as Map?)?['result'] != true) {
+      throw StateError('Command not confirmed');
+    }
+  }
+
   @override
   Future<void> setCurrentProgramScene(String sceneName) async {
-    await sendRequest('SetCurrentProgramScene', {'sceneName': sceneName});
+    await _command('SetCurrentProgramScene', {'sceneName': sceneName});
     _fetchRealtimeMultiviewPreviews(immediate: true);
   }
 
   @override
   Future<void> setCurrentPreviewScene(String sceneName) async {
-    await sendRequest('SetCurrentPreviewScene', {'sceneName': sceneName});
+    await _command('SetCurrentPreviewScene', {'sceneName': sceneName});
     _fetchRealtimeMultiviewPreviews(immediate: true);
   }
 
   @override
   Future<void> triggerStudioTransition([String transitionName = 'Cut']) async {
-    try {
-      if (transitionName.isNotEmpty) {
-        await sendRequest('SetCurrentSceneTransition', {
-          'transitionName': transitionName,
-        });
-      }
-    } catch (_) {}
-    await sendRequest('TriggerStudioModeTransition');
+    if (transitionName.isNotEmpty) {
+      await _command('SetCurrentSceneTransition', {
+        'transitionName': transitionName,
+      });
+    }
+    await _command('TriggerStudioModeTransition');
     _fetchRealtimeMultiviewPreviews(immediate: true);
+  }
+
+  @override
+  Future<void> fadeToBlack({
+    required bool create,
+    required int durationMs,
+  }) async {
+    final session = _statsSession;
+    void checkSession() {
+      if (session != _statsSession ||
+          _status != ObsConnectionStatus.connected) {
+        throw StateError('Studio disconnected');
+      }
+    }
+
+    checkSession();
+    const target = {'sceneName': 'Black'};
+    if (create && !_currentScenes.any((scene) => scene.name == 'Black')) {
+      await _command('CreateScene', target);
+      checkSession();
+      await _fetchScenes();
+      checkSession();
+    }
+    // A scene named Black can contain real sources. Never put those on air.
+    final items = _responseData(
+      await sendRequest('GetSceneItemList', target),
+    )?['sceneItems'];
+    checkSession();
+    if (items is! List) throw StateError('Cannot verify Black');
+    if (items.isNotEmpty) throw const BlackSceneOccupied();
+    await _command('SetCurrentSceneTransition', {'transitionName': 'Fade'});
+    checkSession();
+    await _command('SetCurrentSceneTransitionDuration', {
+      'transitionDuration': durationMs,
+    });
+    checkSession();
+    await setCurrentProgramScene('Black');
   }
 
   @override
@@ -1211,7 +1303,7 @@ class ObsWebSocketService implements BroadcastService {
   @override
   Future<void> toggleStudioMode() async {
     final nextState = !_currentStats.studioModeEnabled;
-    await sendRequest('SetStudioModeEnabled', {'studioModeEnabled': nextState});
+    await _command('SetStudioModeEnabled', {'studioModeEnabled': nextState});
   }
 
   @override
@@ -1224,27 +1316,26 @@ class ObsWebSocketService implements BroadcastService {
 
   @override
   Future<void> toggleInputMute(String inputName) async {
-    await sendRequest('ToggleInputMute', {'inputName': inputName});
+    await _command('ToggleInputMute', {'inputName': inputName});
   }
 
   @override
   Future<void> toggleStream() async {
-    await sendRequest('ToggleStream');
+    if (!_currentStats.streamKnown) return;
+    await _command(_currentStats.isStreaming ? 'StopStream' : 'StartStream');
+    await _fetchStreamAndRecordStatus();
   }
 
   @override
   Future<void> toggleRecord() async {
-    await sendRequest('ToggleRecord');
+    if (!_currentStats.recordKnown) return;
+    await _command(_currentStats.isRecording ? 'StopRecord' : 'StartRecord');
+    await _fetchStreamAndRecordStatus();
   }
 
   @override
   Future<void> saveReplayBuffer() async {
     await sendRequest('SaveReplayBuffer');
-  }
-
-  @override
-  Future<void> openMultiviewProjector() async {
-    // Disabled to prevent projector windows from spamming or piling up on the host OBS machine.
   }
 
   // -------------------------------------------------------------
@@ -1292,6 +1383,8 @@ class ObsWebSocketService implements BroadcastService {
     _isPollingStats = false;
     _uploadTraffic.reset();
     _currentStats = const ObsStats();
+    _currentScenes = [];
+    _currentAudioSources = [];
     _socketClient?.close(force: true);
     _socketClient = null;
     _connectionTimeoutTimer?.cancel();

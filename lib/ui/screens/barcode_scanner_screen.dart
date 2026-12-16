@@ -12,23 +12,30 @@ import '../../models/connection_state.dart';
 import '../../providers/obs_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../dialogs/quick_connect_sheet.dart';
+import '../widgets/console_sheet.dart';
 
-/// Full-screen Flat Precision QR and Barcode scanner for OBS Studio WebSocket.
 class BarcodeScannerScreen extends ConsumerStatefulWidget {
-  /// If [autoConnect] is true, immediately initiates connection upon valid scan.
-  /// If false, returns the parsed [ObsConnectionData] to the caller via [Navigator.pop].
-  final bool autoConnect;
+  const BarcodeScannerScreen({
+    super.key,
+    this.autoConnect = true,
+    this.allowSaveProfile = true,
+  });
 
-  const BarcodeScannerScreen({super.key, this.autoConnect = true});
+  final bool autoConnect;
+  final bool allowSaveProfile;
 
   static Future<ObsConnectionData?> open(
     BuildContext context, {
     bool autoConnect = true,
+    bool allowSaveProfile = true,
   }) {
     return Navigator.push<ObsConnectionData>(
       context,
       MaterialPageRoute(
-        builder: (_) => BarcodeScannerScreen(autoConnect: autoConnect),
+        builder: (_) => BarcodeScannerScreen(
+          autoConnect: autoConnect,
+          allowSaveProfile: allowSaveProfile,
+        ),
       ),
     );
   }
@@ -39,852 +46,407 @@ class BarcodeScannerScreen extends ConsumerStatefulWidget {
 }
 
 class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen>
-    with SingleTickerProviderStateMixin {
-  late final MobileScannerController _scannerController;
-  late final AnimationController _laserController;
-  bool _isProcessing = false;
-  bool _torchOn = false;
+    with WidgetsBindingObserver {
+  final _camera = MobileScannerController();
+  bool _reviewing = false;
+  bool _readingImage = false;
   String? _errorMessage;
+
+  bool get _busy => _reviewing || _readingImage;
 
   @override
   void initState() {
     super.initState();
-    _scannerController = MobileScannerController(
-      detectionSpeed: DetectionSpeed.normal,
-      facing: CameraFacing.back,
-      torchEnabled: false,
-    );
-
-    _laserController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
-    _laserController.dispose();
-    _scannerController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _camera.dispose();
     super.dispose();
   }
 
-  void _onDetect(BarcodeCapture capture) {
-    if (_isProcessing) return;
-
-    for (final barcode in capture.barcodes) {
-      final rawValue = barcode.rawValue;
-      if (rawValue != null && rawValue.trim().isNotEmpty) {
-        _handleScannedContent(rawValue.trim());
-        break;
-      }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_camera.value.isInitialized) return;
+    if (state == AppLifecycleState.inactive) {
+      _camera.stop();
+    } else if (state == AppLifecycleState.resumed && !_busy) {
+      _restartCamera();
     }
   }
 
-  void _handleScannedContent(String rawContent) {
-    final parsed = ObsQrParser.parse(rawContent);
+  void _restartCamera() {
+    if (!_camera.value.isStarting && !_camera.value.isRunning) {
+      _camera.start();
+    }
+  }
 
-    if (parsed == null) {
-      Haptics.light();
+  void _showError(String message) {
+    if (!mounted || _errorMessage == message) return;
+    Haptics.light();
+    setState(() => _errorMessage = message);
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    if (!mounted || _busy || ModalRoute.of(context)?.isCurrent != true) return;
+    for (final barcode in capture.barcodes) {
+      final data = ObsQrParser.parse(barcode.rawValue);
+      if (data == null || data.port < 1 || data.port > 65535) continue;
+      Haptics.medium();
       setState(() {
-        _errorMessage =
-            'Invalid OBS QR Code. Please scan code from OBS Studio.';
+        _reviewing = true;
+        _errorMessage = null;
       });
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) setState(() => _errorMessage = null);
-      });
+      _reviewConnection(data);
+      return;
+    }
+    _showError('No OBS connection found. Try the code from Show Connect Info.');
+  }
+
+  Future<void> _reviewConnection(ObsConnectionData data) async {
+    bool saveAsProfile = widget.allowSaveProfile && widget.autoConnect;
+    bool obscurePassword = true;
+
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      showDragHandle: false,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (_, setSheetState) => Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: ConsoleSheet(
+            title: 'Review connection',
+            closeButton: TextButton(
+              onPressed: () => Navigator.pop(sheetContext, false),
+              child: const Text('Rescan'),
+            ),
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(data.host),
+                subtitle: Text('Port ${data.port}'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Password'),
+                subtitle: Text(
+                  data.password.isEmpty
+                      ? 'None'
+                      : obscurePassword
+                      ? '••••••••'
+                      : data.password,
+                ),
+                trailing: data.password.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: obscurePassword
+                            ? 'Show password'
+                            : 'Hide password',
+                        icon: Icon(
+                          obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                        onPressed: () => setSheetState(
+                          () => obscurePassword = !obscurePassword,
+                        ),
+                      ),
+              ),
+              if (widget.allowSaveProfile)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: saveAsProfile,
+                  title: const Text('Save as default profile'),
+                  onChanged: (value) =>
+                      setSheetState(() => saveAsProfile = value == true),
+                ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => Navigator.pop(sheetContext, true),
+                child: Text(widget.autoConnect ? 'Connect now' : 'Use details'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed != true) {
+      setState(() => _reviewing = false);
+      if (_camera.value.hasCameraPermission) _restartCamera();
       return;
     }
 
-    Haptics.heavy();
-    setState(() {
-      _isProcessing = true;
-      _errorMessage = null;
-    });
-
-    _showConnectionConfirmationDialog(parsed);
+    if (saveAsProfile) {
+      final settings = ref.read(settingsProvider.notifier);
+      final profile = ObsConnectionProfile(
+        id: 'profile_${DateTime.now().millisecondsSinceEpoch}',
+        name: data.name ?? 'OBS Studio (${data.host})',
+        host: data.host,
+        port: data.port,
+        password: data.password,
+        lastUsed: DateTime.now(),
+      );
+      try {
+        await settings.saveProfile(profile);
+        await settings.setActiveProfile(profile.id);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save profile.')),
+        );
+      }
+      if (!mounted) return;
+    }
+    if (widget.autoConnect && data.host.contains('://')) {
+      await QuickConnectSheet.show(context, initialConnection: data);
+    } else if (widget.autoConnect) {
+      ref
+          .read(obsProvider.notifier)
+          .connect(
+            host: data.host,
+            port: data.port,
+            password: data.password,
+            name: data.name,
+          );
+    }
+    if (mounted && Navigator.canPop(context)) Navigator.pop(context, data);
   }
 
-  void _showConnectionConfirmationDialog(ObsConnectionData data) {
-    bool saveAsProfile = true;
-    bool obscurePassword = true;
+  Future<void> _pickFromGallery() async {
+    if (_busy) return;
+    Haptics.selection();
+    setState(() {
+      _readingImage = true;
+      _errorMessage = null;
+    });
+    BarcodeCapture? result;
+    try {
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (!mounted || picked == null) return;
+      result = await _camera.analyzeImage(picked.path);
+    } catch (_) {
+      _showError('Could not read the image. Choose another photo.');
+      return;
+    } finally {
+      if (mounted) {
+        setState(() => _readingImage = false);
+        if (_camera.value.hasCameraPermission) _restartCamera();
+      }
+    }
+    if (!mounted) return;
+    if (result == null || result.barcodes.isEmpty) {
+      _showError('No code found. Choose an image with the full QR code.');
+      return;
+    }
+    _onDetect(result);
+  }
 
-    showModalBottomSheet(
-      context: context,
-      useSafeArea: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
-        side: BorderSide(color: AppColors.surfaceBorderBold, width: 1.5),
-      ),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              16,
-              20,
-              MediaQuery.viewInsetsOf(context).bottom +
-                  MediaQuery.viewPaddingOf(context).bottom +
-                  20,
+  Future<void> _cameraAction(Future<void> Function() action) async {
+    Haptics.selection();
+    try {
+      await action();
+    } catch (_) {
+      _showError('Could not change the camera settings. Try again.');
+    }
+  }
+
+  Widget _cameraControls() {
+    return ValueListenableBuilder(
+      valueListenable: _camera,
+      builder: (context, camera, _) {
+        final enabled = camera.isRunning && !_busy;
+        final lit = camera.torchState == TorchState.on;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: lit ? 'Turn off flashlight' : 'Turn on flashlight',
+              icon: Icon(
+                lit ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+              ),
+              color: lit ? AppColors.primary : null,
+              onPressed: enabled && camera.torchState != TorchState.unavailable
+                  ? () => _cameraAction(_camera.toggleTorch)
+                  : null,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Modal Handle
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceBorderBold,
-                      borderRadius: BorderRadius.circular(1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Flat Header Title
-                Row(
-                  children: [
-                    Container(
-                      width: 4,
-                      height: 18,
-                      margin: const EdgeInsets.only(right: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.connectedGreen,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'OBS WEBSOCKET ENDPOINT DETECTED',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                          letterSpacing: 0.8,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Info Box
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(3),
-                    border: Border.all(
-                      color: AppColors.surfaceBorder,
-                      width: 1.0,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildInfoRow('HOST ADDRESS', data.host),
-                      const Divider(height: 12, color: AppColors.surfaceBorder),
-                      _buildInfoRow('PORT', data.port.toString()),
-                      const Divider(height: 12, color: AppColors.surfaceBorder),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'PASSWORD',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textSecondary,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                data.password.isEmpty
-                                    ? 'None (Open)'
-                                    : (obscurePassword
-                                          ? '••••••••'
-                                          : data.password),
-                                style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              if (data.password.isNotEmpty)
-                                IconButton(
-                                  icon: Icon(
-                                    obscurePassword
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
-                                    size: 16,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                  constraints: const BoxConstraints(
-                                    minWidth: 24,
-                                    minHeight: 24,
-                                  ),
-                                  padding: const EdgeInsets.only(left: 6),
-                                  onPressed: () => setSheetState(
-                                    () => obscurePassword = !obscurePassword,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Save as profile checkbox
-                InkWell(
-                  onTap: () =>
-                      setSheetState(() => saveAsProfile = !saveAsProfile),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: Checkbox(
-                            value: saveAsProfile,
-                            activeColor: AppColors.connectedGreen,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            onChanged: (val) => setSheetState(
-                              () => saveAsProfile = val ?? true,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Save to Connection Profiles',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Actions
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 40,
-                      child: OutlinedButton(
-                        onPressed: () {
-                          Navigator.pop(sheetContext);
-                          // Restart scanner so camera resumes after bottom sheet pauses it
-                          _scannerController.start();
-                          setState(() => _isProcessing = false);
-                        },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.textSecondary,
-                          side: const BorderSide(
-                            color: AppColors.surfaceBorder,
-                            width: 1.2,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                        child: const Text(
-                          'RESCAN',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 11,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 60,
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          Navigator.pop(sheetContext); // Close sheet
-
-                          if (saveAsProfile) {
-                            final profileName =
-                                data.name ?? 'OBS Studio (${data.host})';
-                            final profileId =
-                                'profile_${DateTime.now().millisecondsSinceEpoch}';
-                            final profile = ObsConnectionProfile(
-                              id: profileId,
-                              name: profileName,
-                              host: data.host,
-                              port: data.port,
-                              password: data.password,
-                              lastUsed: DateTime.now(),
-                            );
-                            ref
-                                .read(settingsProvider.notifier)
-                                .saveProfile(profile);
-                            ref
-                                .read(settingsProvider.notifier)
-                                .setActiveProfile(profileId);
-                          }
-
-                          if (widget.autoConnect && data.host.contains('://')) {
-                            await QuickConnectSheet.show(
-                              context,
-                              initialConnection: data,
-                            );
-                            if (context.mounted && Navigator.canPop(context)) {
-                              Navigator.pop(context, data);
-                            }
-                          } else if (widget.autoConnect) {
-                            ref
-                                .read(obsProvider.notifier)
-                                .connect(
-                                  host: data.host,
-                                  port: data.port,
-                                  password: data.password,
-                                  name: data.name,
-                                );
-                            if (mounted && Navigator.canPop(context)) {
-                              Navigator.pop(
-                                context,
-                                data,
-                              ); // Close scanner screen
-                            }
-                          } else {
-                            if (mounted && Navigator.canPop(context)) {
-                              Navigator.pop(
-                                context,
-                                data,
-                              ); // Return data to caller
-                            }
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.connectedGreen,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                        child: Text(
-                          widget.autoConnect ? 'CONNECT NOW' : 'USE DETAILS',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 11,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+            IconButton(
+              tooltip: 'Switch camera',
+              icon: const Icon(Icons.cameraswitch_outlined),
+              onPressed: enabled && (camera.availableCameras ?? 2) > 1
+                  ? () => _cameraAction(_camera.switchCamera)
+                  : null,
             ),
-          );
-        },
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _cameraError(BuildContext context, MobileScannerException error) {
+    final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.no_photography_outlined,
+              color: AppColors.textSecondary,
+              size: 32,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              denied ? 'Camera access is off' : 'Camera unavailable',
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              denied
+                  ? 'Allow camera access in device settings or choose a photo.'
+                  : 'Try again or choose a saved QR code.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _busy ? null : _restartCamera,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _viewfinder(double side) {
+    final window = Rect.fromCenter(
+      center: Offset(side / 2, side / 2),
+      width: side * .78,
+      height: side * .78,
+    );
+    return SizedBox.square(
+      dimension: side,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: MobileScanner(
+          controller: _camera,
+          scanWindow: window,
+          onDetect: _onDetect,
+          placeholderBuilder: (_) => const Center(
+            child: Icon(
+              Icons.qr_code_scanner,
+              size: 48,
+              color: AppColors.textMuted,
+            ),
+          ),
+          errorBuilder: _cameraError,
+          overlayBuilder: (_, _) => ScanWindowOverlay(
+            controller: _camera,
+            scanWindow: window,
+            borderRadius: BorderRadius.circular(10),
+            borderColor: AppColors.primary,
+            color: AppColors.backgroundDeep.withValues(alpha: .6),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _instructions(BuildContext context) {
+    final style = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text('Scan the OBS QR code', style: style.titleLarge),
+        const SizedBox(height: 8),
         Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w700,
+          'In OBS Studio, go to Tools → WebSocket Server Settings → Show Connect Info.',
+          style: style.bodyMedium?.copyWith(
             color: AppColors.textSecondary,
-            letterSpacing: 0.5,
+            height: 1.45,
           ),
         ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 11.5,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
+        if (_errorMessage != null) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _errorMessage!,
+              style: style.bodyMedium?.copyWith(color: AppColors.previewAmber),
+            ),
           ),
+        ],
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: _busy ? null : _pickFromGallery,
+          icon: _readingImage
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.photo_library_outlined),
+          label: Text(_readingImage ? 'Reading image…' : 'Choose from gallery'),
         ),
+        if (!widget.autoConnect) ...[
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.pop(context),
+            child: const Text('Enter manually'),
+          ),
+        ],
       ],
     );
   }
 
-  /// Opens the device image gallery and attempts to decode a QR code from the chosen image.
-  Future<void> _pickFromGallery() async {
-    try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(source: ImageSource.gallery);
-      if (!mounted || picked == null) return;
-
-      Haptics.selection();
-      final result = await _scannerController.analyzeImage(picked.path);
-      if (!mounted) return;
-
-      if (result == null || result.barcodes.isEmpty) {
-        if (mounted) {
-          setState(
-            () => _errorMessage = 'No QR code found in the selected image.',
-          );
-          Future.delayed(const Duration(seconds: 3), () {
-            if (mounted) setState(() => _errorMessage = null);
-          });
-        }
-        return;
-      }
-
-      // Use the first valid barcode value
-      for (final barcode in result.barcodes) {
-        final raw = barcode.rawValue;
-        if (raw != null && raw.trim().isNotEmpty) {
-          _handleScannedContent(raw.trim());
-          return;
-        }
-      }
-
-      if (mounted) {
-        setState(() => _errorMessage = 'No valid OBS QR data found in image.');
-        Future.delayed(const Duration(seconds: 3), () {
-          if (mounted) setState(() => _errorMessage = null);
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _errorMessage = 'Could not read image. Try again.');
-        Future.delayed(const Duration(seconds: 3), () {
-          if (mounted) setState(() => _errorMessage = null);
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final screenSize = MediaQuery.of(context).size;
-    final scanAreaSize = math.min(screenSize.width * 0.72, 280.0);
-
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          // 1. Camera Viewfinder
-          Positioned.fill(
-            child: MobileScanner(
-              controller: _scannerController,
-              onDetect: _onDetect,
-              errorBuilder: (context, error) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    error.errorCode == MobileScannerErrorCode.permissionDenied
-                        ? (Theme.of(context).platform == TargetPlatform.iOS
-                              ? 'Allow camera access for MULMEDMUMED in iOS Settings, or select a QR image from your photo library below.'
-                              : 'Allow camera access in your device settings, or select a QR image from your gallery below.')
-                        : 'Camera unavailable. You can select a saved QR image below.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // 2. Dark Overlay with Cutout Viewfinder
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _ViewfinderOverlayPainter(
-                cutoutSize: scanAreaSize,
-                laserProgress: _laserController.value,
-              ),
-            ),
-          ),
-
-          // Animated repaint for laser scanline
-          Positioned.fill(
-            child: AnimatedBuilder(
-              animation: _laserController,
-              builder: (context, _) {
-                return CustomPaint(
-                  painter: _LaserScanPainter(
-                    cutoutSize: scanAreaSize,
-                    laserProgress: _laserController.value,
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // 3. Top Header Bar
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 8,
-            left: 12,
-            right: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppColors.surface.withValues(alpha: 0.85),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: AppColors.surfaceBorderBold,
-                  width: 1.0,
-                ),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      size: 20,
-                      color: AppColors.textPrimary,
-                    ),
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 32,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'OBS QR & BARCODE SCANNER',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      _torchOn
-                          ? Icons.flash_on_rounded
-                          : Icons.flash_off_rounded,
-                      size: 20,
-                      color: _torchOn
-                          ? AppColors.previewAmber
-                          : AppColors.textSecondary,
-                    ),
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 32,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: () async {
-                      Haptics.selection();
-                      await _scannerController.toggleTorch();
-                      setState(() => _torchOn = !_torchOn);
-                    },
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.flip_camera_ios_rounded,
-                      size: 20,
-                      color: AppColors.textSecondary,
-                    ),
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 32,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: () {
-                      Haptics.selection();
-                      _scannerController.switchCamera();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 4. Error / Notice Banner
-          if (_errorMessage != null)
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 64,
-              left: 20,
-              right: 20,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.liveRed,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _errorMessage!,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // 5. Bottom Instructions & Action Controls
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: MediaQuery.of(context).padding.bottom + 16,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface.withValues(alpha: 0.90),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: AppColors.surfaceBorder,
-                      width: 1.0,
-                    ),
-                  ),
-                  child: const Column(
+      appBar: AppBar(
+        title: const Text('QR scanner'),
+        actions: [_cameraControls()],
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final wide =
+                  bounds.maxWidth >= 520 && bounds.maxWidth > bounds.maxHeight;
+              final width = math.min(bounds.maxWidth, wide ? 860.0 : 440.0);
+              final side = wide
+                  ? math.min(bounds.maxHeight, (width - 24) / 2)
+                  : width;
+              return Center(
+                child: SingleChildScrollView(
+                  child: Flex(
+                    direction: wide ? Axis.horizontal : Axis.vertical,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'ALIGN OBS STUDIO QR CODE IN FRAME',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.6,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'OBS Studio: Tools → WebSocket Server Settings → Show Connect Info',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.textSecondary,
-                        ),
+                      _viewfinder(side),
+                      const SizedBox.square(dimension: 24),
+                      SizedBox(
+                        width: wide ? width - side - 24 : width,
+                        child: _instructions(context),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _pickFromGallery,
-                    icon: const Icon(
-                      Icons.photo_library_outlined,
-                      size: 16,
-                      color: AppColors.accentCyan,
-                    ),
-                    label: const Text(
-                      'SELECT FROM GALLERY',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: AppColors.surface.withValues(
-                        alpha: 0.85,
-                      ),
-                      foregroundColor: AppColors.accentCyan,
-                      side: const BorderSide(
-                        color: AppColors.surfaceBorder,
-                        width: 1.0,
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              );
+            },
           ),
-        ],
+        ),
       ),
     );
-  }
-}
-
-/// Custom painter for the Flat dark cutout and corner bracket reticle
-class _ViewfinderOverlayPainter extends CustomPainter {
-  final double cutoutSize;
-  final double laserProgress;
-
-  _ViewfinderOverlayPainter({
-    required this.cutoutSize,
-    required this.laserProgress,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final backgroundPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.65);
-
-    final left = (size.width - cutoutSize) / 2;
-    final top = (size.height - cutoutSize) / 2 - 30; // slightly above center
-    final rect = Rect.fromLTWH(left, top, cutoutSize, cutoutSize);
-
-    // Cutout hole
-    final path = Path()
-      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height))
-      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)))
-      ..fillType = PathFillType.evenOdd;
-
-    canvas.drawPath(path, backgroundPaint);
-
-    // Hairline Border
-    final borderPaint = Paint()
-      ..color = AppColors.surfaceBorderBold
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    canvas.drawRect(rect, borderPaint);
-
-    // Corner Target Brackets (Program red & cyan accents)
-    const bracketLength = 22.0;
-    const bracketWidth = 3.0;
-
-    final cyanPaint = Paint()
-      ..color = AppColors.accentCyan
-      ..strokeWidth = bracketWidth
-      ..strokeCap = StrokeCap.square;
-
-    final yellowPaint = Paint()
-      ..color = AppColors.previewAmber
-      ..strokeWidth = bracketWidth
-      ..strokeCap = StrokeCap.square;
-
-    final redPaint = Paint()
-      ..color = AppColors.liveRed
-      ..strokeWidth = bracketWidth
-      ..strokeCap = StrokeCap.square;
-
-    // Top-Left (Cyan)
-    canvas.drawLine(
-      Offset(left, top),
-      Offset(left + bracketLength, top),
-      cyanPaint,
-    );
-    canvas.drawLine(
-      Offset(left, top),
-      Offset(left, top + bracketLength),
-      cyanPaint,
-    );
-
-    // Top-Right (Yellow)
-    canvas.drawLine(
-      Offset(left + cutoutSize, top),
-      Offset(left + cutoutSize - bracketLength, top),
-      yellowPaint,
-    );
-    canvas.drawLine(
-      Offset(left + cutoutSize, top),
-      Offset(left + cutoutSize, top + bracketLength),
-      yellowPaint,
-    );
-
-    // Bottom-Left (Yellow)
-    canvas.drawLine(
-      Offset(left, top + cutoutSize),
-      Offset(left + bracketLength, top + cutoutSize),
-      yellowPaint,
-    );
-    canvas.drawLine(
-      Offset(left, top + cutoutSize),
-      Offset(left, top + cutoutSize - bracketLength),
-      yellowPaint,
-    );
-
-    // Bottom-Right (Red)
-    canvas.drawLine(
-      Offset(left + cutoutSize, top + cutoutSize),
-      Offset(left + cutoutSize - bracketLength, top + cutoutSize),
-      redPaint,
-    );
-    canvas.drawLine(
-      Offset(left + cutoutSize, top + cutoutSize),
-      Offset(left + cutoutSize, top + cutoutSize - bracketLength),
-      redPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ViewfinderOverlayPainter oldDelegate) {
-    return oldDelegate.cutoutSize != cutoutSize;
-  }
-}
-
-/// Dynamic laser scanline painter
-class _LaserScanPainter extends CustomPainter {
-  final double cutoutSize;
-  final double laserProgress;
-
-  _LaserScanPainter({required this.cutoutSize, required this.laserProgress});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final left = (size.width - cutoutSize) / 2;
-    final top = (size.height - cutoutSize) / 2 - 30;
-    final currentY = top + (cutoutSize * laserProgress);
-
-    final laserPaint = Paint()
-      ..shader = LinearGradient(
-        colors: [
-          AppColors.accentCyan.withValues(alpha: 0.1),
-          AppColors.accentCyan,
-          AppColors.accentCyan.withValues(alpha: 0.1),
-        ],
-      ).createShader(Rect.fromLTWH(left, currentY, cutoutSize, 2))
-      ..strokeWidth = 2.0;
-
-    canvas.drawLine(
-      Offset(left + 4, currentY),
-      Offset(left + cutoutSize - 4, currentY),
-      laserPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _LaserScanPainter oldDelegate) {
-    return oldDelegate.laserProgress != laserProgress ||
-        oldDelegate.cutoutSize != cutoutSize;
   }
 }

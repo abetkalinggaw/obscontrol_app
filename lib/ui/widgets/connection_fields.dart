@@ -51,6 +51,17 @@ class ConnectionFieldsState extends ConsumerState<ConnectionFields> {
     widget.hostController.addListener(_hostChanged);
   }
 
+  void useLocalNetwork() {
+    setState(() {
+      _remote = false;
+      _quick = false;
+      _error = null;
+    });
+    _clientId.clear();
+    _secret.clear();
+    widget.onRemoteChanged?.call(false);
+  }
+
   void _hostChanged() {
     if (isCloudflareHost(widget.hostController.text)) {
       final quick = isQuickTunnelUri(
@@ -82,7 +93,7 @@ class ConnectionFieldsState extends ConsumerState<ConnectionFields> {
     });
     try {
       if (!_remote && widget.hostController.text.trim().isEmpty) {
-        widget.hostController.text = '192.168.1.100';
+        throw const FormatException('Enter the studio IP address or host.');
       }
       final host = widget.hostController.text.trim();
       if (_remote && !isCloudflareHost(host)) {

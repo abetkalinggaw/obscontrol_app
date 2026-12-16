@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,11 +56,7 @@ class _ProgramMonitorState extends ConsumerState<ProgramMonitor> {
     if (thumb == null || thumb.isEmpty) return null;
     if (_toThumbKey != thumb) {
       _toThumbKey = thumb;
-      _toImage = Image.memory(
-        base64Decode(thumb),
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-      );
+      _toImage = ScenePreviewBox.frame(thumb);
     }
     return _toImage;
   }
@@ -74,7 +68,9 @@ class _ProgramMonitorState extends ConsumerState<ProgramMonitor> {
     if (!mix.active) {
       _capturedGen = null;
       return ScenePreviewBox(
-        sceneName: widget.programScene.isNotEmpty ? widget.programScene : 'No Program',
+        sceneName: widget.programScene.isNotEmpty
+            ? widget.programScene
+            : 'No Program',
         isProgram: true,
         thumbnailBase64: widget.programThumbnail,
         aspectRatio: widget.aspectRatio,

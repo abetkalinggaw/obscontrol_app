@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../models/connection_state.dart';
 import '../../models/macro_action.dart';
 
@@ -23,19 +25,7 @@ class StorageService {
   // Connection Profiles
   List<ObsConnectionProfile> loadProfiles() {
     final raw = _prefs.getStringList(_keyProfiles);
-    if (raw == null || raw.isEmpty) {
-      return [
-        ObsConnectionProfile(
-          id: 'default',
-          name: 'Main Studio PC',
-          host: '192.168.1.100',
-          port: 4455,
-          password: '',
-          autoConnect: false,
-          lastUsed: DateTime.now(),
-        ),
-      ];
-    }
+    if (raw == null || raw.isEmpty) return [];
     return raw
         .map((str) => ObsConnectionProfile.fromJson(jsonDecode(str)))
         .toList();
@@ -199,37 +189,48 @@ class StorageService {
 
   // App settings
   bool getHapticsEnabled() => _prefs.getBool(_keyHaptics) ?? true;
-  Future<void> setHapticsEnabled(bool enabled) => _prefs.setBool(_keyHaptics, enabled);
+  Future<void> setHapticsEnabled(bool enabled) =>
+      _prefs.setBool(_keyHaptics, enabled);
 
   static const _keyKeepScreenOn = 'obs_keep_screen_on';
   bool getKeepScreenOn() => _prefs.getBool(_keyKeepScreenOn) ?? true;
-  Future<void> setKeepScreenOn(bool keepOn) => _prefs.setBool(_keyKeepScreenOn, keepOn);
+  Future<void> setKeepScreenOn(bool keepOn) =>
+      _prefs.setBool(_keyKeepScreenOn, keepOn);
 
   bool getAutoReconnect() => _prefs.getBool(_keyAutoReconnect) ?? true;
-  Future<void> setAutoReconnect(bool autoReconnect) => _prefs.setBool(_keyAutoReconnect, autoReconnect);
+  Future<void> setAutoReconnect(bool autoReconnect) =>
+      _prefs.setBool(_keyAutoReconnect, autoReconnect);
 
   static const _keyAudioMixerViewMode = 'obs_audio_mixer_view_mode';
-  String getAudioMixerViewMode() => _prefs.getString(_keyAudioMixerViewMode) ?? 'vertical';
-  Future<void> setAudioMixerViewMode(String mode) => _prefs.setString(_keyAudioMixerViewMode, mode);
+  String getAudioMixerViewMode() =>
+      _prefs.getString(_keyAudioMixerViewMode) ?? 'horizontal';
+  Future<void> setAudioMixerViewMode(String mode) =>
+      _prefs.setString(_keyAudioMixerViewMode, mode);
 
   static const _keyHiddenAudioChannels = 'obs_hidden_audio_channels';
-  List<String> getHiddenAudioChannels() => _prefs.getStringList(_keyHiddenAudioChannels) ?? [];
-  Future<void> setHiddenAudioChannels(List<String> hiddenChannels) => _prefs.setStringList(_keyHiddenAudioChannels, hiddenChannels);
+  List<String> getHiddenAudioChannels() =>
+      _prefs.getStringList(_keyHiddenAudioChannels) ?? [];
+  Future<void> setHiddenAudioChannels(List<String> hiddenChannels) =>
+      _prefs.setStringList(_keyHiddenAudioChannels, hiddenChannels);
 
   static const _keySceneOrder = 'obs_multiview_scene_order';
   List<String> getSceneOrder() => _prefs.getStringList(_keySceneOrder) ?? [];
-  Future<void> setSceneOrder(List<String> order) => _prefs.setStringList(_keySceneOrder, order);
+  Future<void> setSceneOrder(List<String> order) =>
+      _prefs.setStringList(_keySceneOrder, order);
 
   static const _keyMultiviewLocked = 'obs_multiview_locked';
   bool getMultiviewLocked() => _prefs.getBool(_keyMultiviewLocked) ?? false;
-  Future<void> setMultiviewLocked(bool locked) => _prefs.setBool(_keyMultiviewLocked, locked);
+  Future<void> setMultiviewLocked(bool locked) =>
+      _prefs.setBool(_keyMultiviewLocked, locked);
 
   static const _keyTransitionDuration = 'obs_transition_duration';
   int getTransitionDuration() => _prefs.getInt(_keyTransitionDuration) ?? 300;
-  Future<void> setTransitionDuration(int ms) => _prefs.setInt(_keyTransitionDuration, ms);
+  Future<void> setTransitionDuration(int ms) =>
+      _prefs.setInt(_keyTransitionDuration, ms);
 
   static const _keyMonitoredAudioChannel = 'obs_monitored_audio_channel';
-  String? getMonitoredAudioChannel() => _prefs.getString(_keyMonitoredAudioChannel);
-  Future<void> setMonitoredAudioChannel(String channelName) => _prefs.setString(_keyMonitoredAudioChannel, channelName);
+  String? getMonitoredAudioChannel() =>
+      _prefs.getString(_keyMonitoredAudioChannel);
+  Future<void> setMonitoredAudioChannel(String channelName) =>
+      _prefs.setString(_keyMonitoredAudioChannel, channelName);
 }
-

@@ -19,7 +19,7 @@ void main() async {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
       statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: Color(0xFF0D0D0E),
+      systemNavigationBarColor: Color(0xFF1C2126),
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
@@ -80,7 +80,8 @@ class _ObsControlAppState extends ConsumerState<ObsControlApp>
     final obsNotifier = ref.read(obsProvider.notifier);
     final obsState = ref.read(obsProvider);
 
-    if (settings.autoReconnect &&
+    if (settings.activeProfile != null &&
+        settings.autoReconnect &&
         !obsNotifier.userExplicitlyDisconnected &&
         (obsState.status == ObsConnectionStatus.disconnected ||
             obsState.status == ObsConnectionStatus.error)) {
@@ -94,21 +95,7 @@ class _ObsControlAppState extends ConsumerState<ObsControlApp>
       title: 'MULMEDMUMED',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      scrollBehavior: const _AppScrollBehavior(),
       home: const MainNavigationScreen(),
     );
-  }
-}
-
-class _AppScrollBehavior extends MaterialScrollBehavior {
-  const _AppScrollBehavior();
-
-  @override
-  ScrollViewKeyboardDismissBehavior getKeyboardDismissBehavior(
-    BuildContext context,
-  ) {
-    return getPlatform(context) == TargetPlatform.iOS
-        ? ScrollViewKeyboardDismissBehavior.onDrag
-        : super.getKeyboardDismissBehavior(context);
   }
 }

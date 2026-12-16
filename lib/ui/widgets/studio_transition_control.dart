@@ -8,25 +8,22 @@ import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptics.dart';
 import '../../providers/scenes_provider.dart';
 import '../../providers/transition_mix_provider.dart';
+import 'console_sheet.dart';
 
-/// A precision broadcast transition control center designed for Studio Mode.
-///
-/// Houses:
-/// 1. Icon-only CUT (instant) and FADE buttons.
-/// 2. Transition duration selector chip with quick presets and fine tuning modal.
-/// 3. Tactile broadcast T-Bar manual transition slider matching OBS Studio.
 class StudioTransitionControl extends ConsumerStatefulWidget {
   final VoidCallback onCut;
   final VoidCallback onFade;
+  final Widget? blackButton;
   final double? width;
-  final Axis direction;
+  final bool enabled;
 
   const StudioTransitionControl({
     super.key,
     required this.onCut,
     required this.onFade,
+    this.blackButton,
     this.width,
-    this.direction = Axis.vertical,
+    this.enabled = true,
   });
 
   @override
@@ -37,10 +34,11 @@ class StudioTransitionControl extends ConsumerStatefulWidget {
 class _StudioTransitionControlState
     extends ConsumerState<StudioTransitionControl>
     with SingleTickerProviderStateMixin {
-  static const double _kTbarHandleWidth = 14.0;
+  static const double _kTbarHandleWidth = 48.0;
   static const double _kTbarHandleHeight = 30.0;
-  static const double _kTbarTrackHeight = 20.0;
+  static const double _kTbarTrackHeight = 48.0;
 
+  bool _expanded = false;
   double _tbarPosition = 0.0;
   bool _isDragging = false;
   bool _isCompleting = false;
@@ -92,7 +90,6 @@ class _StudioTransitionControlState
     _isDragging = false;
     _touchActive = false;
     ref.read(transitionMixProvider.notifier).reset();
-    _sendThrottledTBar(0.0, release: true);
     setState(() {
       _tbarPosition = 0.0;
     });
@@ -109,7 +106,6 @@ class _StudioTransitionControlState
     _touchActive = false;
     final durationMs = ref.read(transitionDurationProvider);
     ref.read(transitionMixProvider.notifier).runAuto(durationMs);
-    _sendThrottledTBar(0.0, release: true);
     setState(() {
       _tbarPosition = 0.0;
     });
@@ -302,11 +298,12 @@ class _StudioTransitionControlState
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSafeArea: true,
       builder: (ctx) {
         return _TransitionDurationModal(
           initialDuration: currentDuration,
           onChanged: (newDuration) {
+            if (!mounted || !widget.enabled) return;
             ref
                 .read(transitionDurationProvider.notifier)
                 .setDuration(newDuration);
@@ -316,186 +313,74 @@ class _StudioTransitionControlState
     );
   }
 
-  Widget _buildDurationButton(BuildContext context, int duration) {
-    return Tooltip(
-      message: 'Transition Duration: ${duration}ms',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: const Key('transition_duration_selector'),
-          onTap: () => _showDurationPicker(context, duration),
-          borderRadius: BorderRadius.circular(5),
-          child: Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
-            ),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.timer_outlined,
-                      size: 13,
-                      color: AppColors.textMuted,
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      '${duration}ms',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textSecondary,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    const SizedBox(width: 1),
-                    const Icon(
-                      Icons.arrow_drop_down_rounded,
-                      size: 14,
-                      color: AppColors.textMuted,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final duration = ref.watch(transitionDurationProvider);
-
-    if (widget.direction == Axis.horizontal) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final maxAvailable = constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : 248.0;
-          final controlWidth = (widget.width ?? 248.0).clamp(
-            180.0,
-            maxAvailable,
-          );
-
-          return Center(
-            child: SizedBox(
-              width: controlWidth,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // ── Row 1: Action Buttons & Duration Selector (Triggers & Settings) ──
-                  SizedBox(
-                    height: 30,
-                    child: _lockWhileTBar(
-                      Row(
-                        children: [
-                          // CUT Button (Icon only)
-                          Expanded(
-                            child: _TransitionIconButton(
-                              key: const Key('transition_cut_button'),
-                              tooltip: 'CUT',
-                              icon: Icons.bolt_rounded,
-                              iconColor: AppColors.textPrimary,
-                              bgColor: AppColors.liveRed,
-                              borderColor: AppColors.liveRed,
-                              onTap: _handleCut,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          // FADE Button (Icon only)
-                          Expanded(
-                            child: _TransitionIconButton(
-                              key: const Key('transition_fade_button'),
-                              tooltip: 'FADE',
-                              icon: Icons.auto_awesome,
-                              iconColor: const Color(0xFF0F1115),
-                              bgColor: AppColors.previewAmber,
-                              borderColor: AppColors.previewAmber,
-                              onTap: _handleFade,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          // Transition Duration Settings Button
-                          Expanded(
-                            child: _buildDurationButton(context, duration),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  // ── Row 2: OBS T-Bar Manual Transition Slider ───────────
-                  // Matches the exact width of the triggers and settings container above
-                  _buildTBarSlider(isHorizontal: true),
-                ],
-              ),
-            ),
-          );
-        },
-      );
-    }
-
-    final controlWidth = widget.width ?? 150.0;
+    final enabled = widget.enabled && !_tbarBusy;
     return SizedBox(
-      width: controlWidth,
+      width: widget.width,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // ── 1. Action Buttons: CUT, FADE & Duration Settings ────────
-          SizedBox(
-            height: 30,
-            child: _lockWhileTBar(
-              Row(
-                children: [
-                  // CUT Button (Icon only)
-                  Expanded(
-                    child: _TransitionIconButton(
-                      key: const Key('transition_cut_button'),
-                      tooltip: 'CUT',
-                      icon: Icons.bolt_rounded,
-                      iconColor: AppColors.textPrimary,
-                      bgColor: AppColors.liveRed,
-                      borderColor: AppColors.liveRed,
-                      onTap: _handleCut,
-                    ),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: OutlinedButton(
+                  key: const Key('transition_cut_button'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                   ),
-                  const SizedBox(width: 5),
-                  // FADE Button (Icon only)
-                  Expanded(
-                    child: _TransitionIconButton(
-                      key: const Key('transition_fade_button'),
-                      tooltip: 'FADE',
-                      icon: Icons.auto_awesome,
-                      iconColor: const Color(0xFF0F1115),
-                      bgColor: AppColors.previewAmber,
-                      borderColor: AppColors.previewAmber,
-                      onTap: _handleFade,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  // Transition Duration Settings Button (Same height and width, consistent style!)
-                  Expanded(child: _buildDurationButton(context, duration)),
-                ],
+                  onPressed: enabled ? _handleCut : null,
+                  child: const Text('Cut'),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: FilledButton(
+                  key: const Key('transition_fade_button'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                  onPressed: enabled ? _handleFade : null,
+                  child: const Text('Fade'),
+                ),
+              ),
+              if (widget.blackButton != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 4,
+                  child: IgnorePointer(
+                    ignoring: _tbarBusy,
+                    child: widget.blackButton,
+                  ),
+                ),
+              ],
+              IconButton(
+                tooltip: 'Transition settings',
+                icon: Icon(_expanded ? Icons.expand_less : Icons.tune),
+                onPressed: enabled
+                    ? () => setState(() => _expanded = !_expanded)
+                    : null,
+              ),
+            ],
           ),
-
-          const SizedBox(height: 5),
-
-          // ── 2. OBS T-Bar Manual Transition Slider ──────────────────
-          _buildTBarSlider(isHorizontal: false),
+          if (_expanded) ...[
+            Row(
+              children: [
+                const Expanded(child: Text('Manual transition')),
+                TextButton(
+                  key: const Key('transition_duration_selector'),
+                  onPressed: enabled
+                      ? () => _showDurationPicker(context, duration)
+                      : null,
+                  child: Text('${duration}ms'),
+                ),
+              ],
+            ),
+            IgnorePointer(ignoring: !widget.enabled, child: _buildTBarSlider()),
+          ],
         ],
       ),
     );
@@ -509,20 +394,7 @@ class _StudioTransitionControlState
       _touchActive ||
       _tbarPosition > 0.0;
 
-  /// Disables and dims the transition buttons / duration selector while the T-Bar is in use.
-  Widget _lockWhileTBar(Widget child) {
-    final busy = _tbarBusy;
-    return IgnorePointer(
-      ignoring: busy,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 150),
-        opacity: busy ? 0.35 : 1.0,
-        child: child,
-      ),
-    );
-  }
-
-  Widget _buildTBarSlider({required bool isHorizontal}) {
+  Widget _buildTBarSlider() {
     return LayoutBuilder(
       builder: (context, constraints) {
         final trackWidth = constraints.maxWidth;
@@ -632,7 +504,7 @@ class _StudioTransitionControlState
                       opacity: _isCoolingDown ? 0.6 : 1.0,
                       child: Center(
                         child: Container(
-                          width: _kTbarHandleWidth,
+                          width: 18,
                           height: _kTbarHandleHeight,
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -667,7 +539,7 @@ class _StudioTransitionControlState
                               color: _isCoolingDown
                                   ? const Color(0xFF3A4252)
                                   : _isDragging
-                                  ? AppColors.accentCyan
+                                  ? AppColors.primary
                                   : (isHeld
                                         ? AppColors.previewAmber
                                         : const Color(0xFF5A6478)),
@@ -691,7 +563,7 @@ class _StudioTransitionControlState
                                 )
                               else if (!_isCoolingDown && _isDragging)
                                 BoxShadow(
-                                  color: AppColors.accentCyan.withValues(
+                                  color: AppColors.primary.withValues(
                                     alpha: 0.4,
                                   ),
                                   blurRadius: 8,
@@ -749,7 +621,7 @@ class _StudioTransitionControlState
                                     color: _isCoolingDown
                                         ? const Color(0xFF4A5568)
                                         : _isDragging
-                                        ? AppColors.accentCyan
+                                        ? AppColors.primary
                                         : (isHeld
                                               ? AppColors.previewAmber
                                               : const Color(0xFFE2E8F0)),
@@ -761,7 +633,7 @@ class _StudioTransitionControlState
                                             BoxShadow(
                                               color:
                                                   (_isDragging
-                                                          ? AppColors.accentCyan
+                                                          ? AppColors.primary
                                                           : AppColors
                                                                 .previewAmber)
                                                       .withValues(alpha: 0.8),
@@ -826,47 +698,6 @@ class _StudioTransitionControlState
   }
 }
 
-class _TransitionIconButton extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final Color bgColor;
-  final Color borderColor;
-  final VoidCallback onTap;
-  final String tooltip;
-
-  const _TransitionIconButton({
-    super.key,
-    required this.icon,
-    required this.iconColor,
-    required this.bgColor,
-    required this.borderColor,
-    required this.onTap,
-    required this.tooltip,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(5),
-          child: Container(
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: borderColor, width: 1.0),
-            ),
-            child: Center(child: Icon(icon, size: 15, color: iconColor)),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _TransitionDurationModal extends StatefulWidget {
   final int initialDuration;
   final ValueChanged<int> onChanged;
@@ -900,276 +731,45 @@ class _TransitionDurationModalState extends State<_TransitionDurationModal> {
 
   @override
   Widget build(BuildContext context) {
-    final viewInsetsBottom = MediaQuery.of(context).viewInsets.bottom;
-    final paddingBottom = MediaQuery.of(context).padding.bottom;
-
-    return Container(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: viewInsetsBottom > 0
-            ? viewInsetsBottom + 16
-            : paddingBottom + 24,
+    return ConsoleSheet(
+      title: 'Transition duration',
+      closeButton: TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Done'),
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-        border: Border(
-          top: BorderSide(color: AppColors.surfaceBorderActive, width: 1.0),
-        ),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Quick presets', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
           children: [
-            // Top Handle (Identical to QuickConnectSheet)
-            Center(
-              child: Container(
-                width: 36,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceBorderActive,
-                  borderRadius: BorderRadius.circular(1.5),
-                ),
+            for (final preset in _presets)
+              ChoiceChip(
+                label: Text('${preset}ms'),
+                selected: _duration == preset,
+                showCheckmark: false,
+                onSelected: (_) => _updateDuration(preset),
               ),
-            ),
-            const SizedBox(height: 16),
-
-            // Header Row: Title & Subtitle + Close Icon Button
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'TRANSITION DURATION',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          const Flexible(
-                            child: Text(
-                              'Auto transition speed for Cut & Fade',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: AppColors.textSecondary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.speed_rounded,
-                            size: 13,
-                            color: AppColors.accentCyan,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: AppColors.textSecondary,
-                  ),
-                  tooltip: 'Close',
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // Current Value Badge & Quick Presets Label
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'QUICK PRESETS',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: AppColors.surfaceBorderActive,
-                      width: 1.0,
-                    ),
-                  ),
-                  child: Text(
-                    '$_duration ms',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      fontFamily: 'monospace',
-                      color: AppColors.accentCyan,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // Quick Presets Selector Segment
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
-              ),
-              child: Center(
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  runAlignment: WrapAlignment.center,
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _presets.map((preset) {
-                    final isSelected = _duration == preset;
-                    return InkWell(
-                      onTap: () {
-                        Haptics.selection();
-                        _updateDuration(preset);
-                      },
-                      borderRadius: BorderRadius.circular(4),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.surface
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(4),
-                          border: isSelected
-                              ? Border.all(
-                                  color: AppColors.accentCyan,
-                                  width: 1.0,
-                                )
-                              : Border.all(
-                                  color: Colors.transparent,
-                                  width: 1.0,
-                                ),
-                        ),
-                        child: Text(
-                          '${preset}ms',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: isSelected
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: isSelected
-                                ? AppColors.accentCyan
-                                : AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            // Fine Adjustment Slider Section
-            const Text(
-              'FINE ADJUSTMENT (50ms - 3000ms)',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary,
-                letterSpacing: 0.5,
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: AppColors.surfaceBorder, width: 1.0),
-              ),
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: AppColors.accentCyan,
-                  inactiveTrackColor: AppColors.surface,
-                  thumbColor: AppColors.accentCyan,
-                  trackHeight: 3,
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 7,
-                  ),
-                  overlayShape: const RoundSliderOverlayShape(
-                    overlayRadius: 14,
-                  ),
-                ),
-                child: Slider.adaptive(
-                  value: _duration.clamp(50, 3000).toDouble(),
-                  min: 50,
-                  max: 3000,
-                  divisions: 59, // 50ms steps
-                  onChanged: (val) {
-                    final rounded = (val / 50).round() * 50;
-                    if (rounded != _duration) {
-                      Haptics.selection();
-                      _updateDuration(rounded);
-                    }
-                  },
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Full-width Action Button matching QuickConnectSheet Connect Button
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton(
-                onPressed: () {
-                  Haptics.selection();
-                  Navigator.of(context).pop();
-                },
-                child: const Text(
-                  'DONE',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
-      ),
+        const SizedBox(height: 16),
+        Text(
+          'Duration · ${_duration}ms',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        Slider(
+          value: _duration.clamp(50, 3000).toDouble(),
+          min: 50,
+          max: 3000,
+          divisions: 59,
+          onChanged: (value) {
+            if (_duration == value.round()) return;
+            Haptics.selection();
+            _updateDuration(value.round());
+          },
+        ),
+      ],
     );
   }
 }

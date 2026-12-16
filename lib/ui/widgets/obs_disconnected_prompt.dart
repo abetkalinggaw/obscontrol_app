@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../dialogs/connection_guide_dialog.dart';
 
-/// Shared empty/disconnected state widget used by Switcher, Multiview,
-/// and LandscapeMultiviewScreen. Keeps the disconnected experience identical
-/// across all scene-content screens.
 class ObsDisconnectedPrompt extends StatelessWidget {
   final double topInset;
   final double bottomInset;
@@ -22,7 +20,7 @@ class ObsDisconnectedPrompt extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onConnect,
-    this.buttonLabel = 'CONNECT CONTROLLER',
+    this.buttonLabel = 'Connect',
   });
 
   @override
@@ -73,18 +71,25 @@ class ObsDisconnectedPrompt extends StatelessWidget {
                 icon: const Icon(Icons.link_rounded, size: 20),
                 label: Text(
                   buttonLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 12),
             TextButton.icon(
               onPressed: () => ConnectionGuideDialog.show(context),
-              icon: const Icon(Icons.menu_book_rounded, size: 16, color: AppColors.accentCyan),
+              icon: const Icon(
+                Icons.menu_book_rounded,
+                size: 16,
+                color: AppColors.primary,
+              ),
               label: const Text(
-                'HOW TO CONNECT? SETUP GUIDE',
+                'Connection guide',
                 style: TextStyle(
-                  color: AppColors.accentCyan,
+                  color: AppColors.primary,
                   fontWeight: FontWeight.w800,
                   fontSize: 11,
                   letterSpacing: 0.6,

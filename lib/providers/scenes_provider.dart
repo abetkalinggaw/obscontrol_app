@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/services/broadcast_service.dart';
 import '../core/services/storage_service.dart';
 import '../models/obs_scene.dart';
@@ -22,6 +23,16 @@ class ScenesState {
     this.selectedSceneName,
   });
 
+  ObsScene? scene(String name) =>
+      scenes.where((s) => s.name == name).firstOrNull;
+
+  String get previewHealth {
+    final program = scene(activeProgramScene);
+    if (program == null) return 'Waiting for Program';
+    if (program.stale) return 'Stale';
+    return program.currentFrame == null ? 'Unavailable' : 'Current';
+  }
+
   ScenesState copyWith({
     List<ObsScene>? scenes,
     String? activeProgramScene,
@@ -37,7 +48,9 @@ class ScenesState {
       activePreviewScene: activePreviewScene ?? this.activePreviewScene,
       customSceneOrder: customSceneOrder ?? this.customSceneOrder,
       isLocked: isLocked ?? this.isLocked,
-      selectedSceneName: clearSelectedScene ? null : (selectedSceneName ?? this.selectedSceneName),
+      selectedSceneName: clearSelectedScene
+          ? null
+          : (selectedSceneName ?? this.selectedSceneName),
     );
   }
 }
@@ -69,12 +82,24 @@ class ScenesNotifier extends Notifier<ScenesState> {
   @override
   ScenesState build() {
     final service = ref.watch(broadcastServiceProvider);
+    ref.listen(obsProvider.select((s) => s.connected), (_, connected) {
+      if (!connected) {
+        state = state.copyWith(
+          scenes: [],
+          activeProgramScene: '',
+          activePreviewScene: '',
+          clearSelectedScene: true,
+        );
+      }
+    });
     final storage = _storage;
     final initialOrder = storage?.getSceneOrder() ?? const <String>[];
     final initialLocked = storage?.getMultiviewLocked() ?? false;
 
     service.onScenesUpdated = (scenes, program, preview) {
-      final currentOrder = state.customSceneOrder.isNotEmpty ? state.customSceneOrder : initialOrder;
+      final currentOrder = state.customSceneOrder.isNotEmpty
+          ? state.customSceneOrder
+          : initialOrder;
       final ordered = _applyOrder(scenes, currentOrder);
       state = state.copyWith(
         scenes: ordered,
@@ -84,15 +109,14 @@ class ScenesNotifier extends Notifier<ScenesState> {
     };
 
     service.onThumbnailsUpdated = (scenes) {
-      final currentOrder = state.customSceneOrder.isNotEmpty ? state.customSceneOrder : initialOrder;
+      final currentOrder = state.customSceneOrder.isNotEmpty
+          ? state.customSceneOrder
+          : initialOrder;
       final ordered = _applyOrder(scenes, currentOrder);
       state = state.copyWith(scenes: ordered);
     };
 
-    return ScenesState(
-      customSceneOrder: initialOrder,
-      isLocked: initialLocked,
-    );
+    return ScenesState(customSceneOrder: initialOrder, isLocked: initialLocked);
   }
 
   void reorderScenes(int oldIndex, int newIndex) {
@@ -106,10 +130,7 @@ class ScenesNotifier extends Notifier<ScenesState> {
     updated.insert(newIndex, moved);
     final newOrder = updated.map((s) => s.name).toList();
 
-    state = state.copyWith(
-      scenes: updated,
-      customSceneOrder: newOrder,
-    );
+    state = state.copyWith(scenes: updated, customSceneOrder: newOrder);
     _storage?.setSceneOrder(newOrder);
   }
 
@@ -158,13 +179,11 @@ class ScenesNotifier extends Notifier<ScenesState> {
   Future<void> setTBarPosition(double position, {bool release = true}) async {
     await _service.setTBarPosition(position, release: release);
   }
-
-  Future<void> openMultiviewProjector() async {
-    await _service.openMultiviewProjector();
-  }
 }
 
-final scenesProvider = NotifierProvider<ScenesNotifier, ScenesState>(ScenesNotifier.new);
+final scenesProvider = NotifierProvider<ScenesNotifier, ScenesState>(
+  ScenesNotifier.new,
+);
 
 class TransitionDurationNotifier extends Notifier<int> {
   StorageService? get _storage {
@@ -191,7 +210,9 @@ class TransitionDurationNotifier extends Notifier<int> {
 }
 
 final transitionDurationProvider =
-    NotifierProvider<TransitionDurationNotifier, int>(TransitionDurationNotifier.new);
+    NotifierProvider<TransitionDurationNotifier, int>(
+      TransitionDurationNotifier.new,
+    );
 
 class GridCountNotifier extends Notifier<int> {
   @override
@@ -204,5 +225,6 @@ class GridCountNotifier extends Notifier<int> {
   }
 }
 
-final gridCountProvider = NotifierProvider<GridCountNotifier, int>(GridCountNotifier.new);
-
+final gridCountProvider = NotifierProvider<GridCountNotifier, int>(
+  GridCountNotifier.new,
+);

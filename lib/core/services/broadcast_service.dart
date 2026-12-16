@@ -47,6 +47,8 @@ abstract class BroadcastService {
   Future<void> setCurrentProgramScene(String sceneName);
   Future<void> setCurrentPreviewScene(String sceneName);
   Future<void> triggerStudioTransition([String transitionName = 'Cut']);
+  Future<void> fadeToBlack({required bool create, required int durationMs});
+
   Future<void> setTransitionDuration(int durationMs);
   Future<void> setTBarPosition(double position, {bool release = true});
   Future<void> toggleStudioMode();
@@ -55,5 +57,8 @@ abstract class BroadcastService {
   Future<void> toggleStream();
   Future<void> toggleRecord();
   Future<void> saveReplayBuffer();
-  Future<void> openMultiviewProjector();
+}
+
+class BlackSceneOccupied implements Exception {
+  const BlackSceneOccupied();
 }

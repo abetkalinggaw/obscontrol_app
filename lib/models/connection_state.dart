@@ -61,6 +61,17 @@ extension StreamingSoftwareExtension on StreamingSoftware {
 class ObsConnectionProfile {
   String get addressLabel => host.contains('://') ? host : '$host:$port';
 
+  // Older versions put the original IP in generated names, even after editing the host.
+  String get displayName {
+    final match = RegExp(r'^(.+) \((?:[0-9]{1,3}\.){3}[0-9]{1,3}\)$')
+        .firstMatch(name);
+    if (match == null ||
+        (match[1] != software.displayName && match[1] != software.shortName)) {
+      return name;
+    }
+    return '${match[1]} ($host)';
+  }
+
   final String id;
   final String name;
   final String host;
@@ -68,6 +79,8 @@ class ObsConnectionProfile {
   final String password;
   final StreamingSoftware software;
   final bool autoConnect;
+  final List<String> pinnedScenes;
+  final List<String> pinnedChannels;
   final DateTime lastUsed;
 
   const ObsConnectionProfile({
@@ -78,6 +91,8 @@ class ObsConnectionProfile {
     required this.password,
     this.software = StreamingSoftware.obsStudio,
     this.autoConnect = false,
+    this.pinnedScenes = const [],
+    this.pinnedChannels = const [],
     required this.lastUsed,
   });
 
@@ -89,6 +104,8 @@ class ObsConnectionProfile {
     String? password,
     StreamingSoftware? software,
     bool? autoConnect,
+    List<String>? pinnedScenes,
+    List<String>? pinnedChannels,
     DateTime? lastUsed,
   }) {
     return ObsConnectionProfile(
@@ -99,6 +116,8 @@ class ObsConnectionProfile {
       password: password ?? this.password,
       software: software ?? this.software,
       autoConnect: autoConnect ?? this.autoConnect,
+      pinnedScenes: pinnedScenes ?? this.pinnedScenes,
+      pinnedChannels: pinnedChannels ?? this.pinnedChannels,
       lastUsed: lastUsed ?? this.lastUsed,
     );
   }
@@ -111,6 +130,8 @@ class ObsConnectionProfile {
     'password': password,
     'software': software.name,
     'autoConnect': autoConnect,
+    'pinnedScenes': pinnedScenes,
+    'pinnedChannels': pinnedChannels,
     'lastUsed': lastUsed.toIso8601String(),
   };
 
@@ -134,6 +155,12 @@ class ObsConnectionProfile {
       password: json['password'] as String? ?? '',
       software: resolvedSoftware,
       autoConnect: json['autoConnect'] as bool? ?? false,
+      pinnedScenes:
+          (json['pinnedScenes'] as List?)?.whereType<String>().toList() ??
+          const [],
+      pinnedChannels:
+          (json['pinnedChannels'] as List?)?.whereType<String>().toList() ??
+          const [],
       lastUsed: json['lastUsed'] != null
           ? DateTime.tryParse(json['lastUsed'] as String) ?? DateTime.now()
           : DateTime.now(),

@@ -149,7 +149,7 @@ void main() {
         expect(find.text('Input'), findsOneWidget);
 
         // Verify main top CONNECT button still exists
-        expect(find.text('CONNECT'), findsOneWidget);
+        expect(find.text('Connect'), findsOneWidget);
 
         // Tap the "Input" button
         await tester.ensureVisible(find.text('Input'));
@@ -168,7 +168,7 @@ void main() {
 
         // Verify QuickConnectSheet is STILL open (not popped/dismissed)
         expect(find.text('Quick Connect'), findsOneWidget);
-        expect(find.text('CONNECT'), findsOneWidget);
+        expect(find.text('Connect'), findsOneWidget);
 
         // Verify obs provider status is still disconnected (did NOT auto-connect!)
         final element = tester.element(find.byType(QuickConnectSheet));

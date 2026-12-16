@@ -91,9 +91,13 @@ void main() {
       final notifier = container.read(audioViewModeProvider.notifier);
       expect(
         container.read(audioViewModeProvider),
+        AudioMixerViewMode.horizontal,
+      );
+      notifier.toggle();
+      expect(
+        container.read(audioViewModeProvider),
         AudioMixerViewMode.vertical,
       );
-
       notifier.toggle();
       expect(
         container.read(audioViewModeProvider),

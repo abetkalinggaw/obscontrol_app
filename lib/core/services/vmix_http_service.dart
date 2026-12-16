@@ -310,6 +310,8 @@ class VmixHttpService implements BroadcastService {
     _currentAudioSources = newAudio;
 
     _currentStats = _currentStats.copyWith(
+      streamKnown: streamingMatch != null,
+      recordKnown: recordingMatch != null,
       isStreaming: isStreaming,
       isRecording: isRecording,
       currentProgramScene: _activeProgram,
@@ -387,6 +389,10 @@ class VmixHttpService implements BroadcastService {
   }
 
   @override
+  Future<void> fadeToBlack({required bool create, required int durationMs}) =>
+      _sendFunction('FadeToBlack');
+
+  @override
   Future<void> setTransitionDuration(int durationMs) async {
     _transitionDurationMs = durationMs;
   }
@@ -434,11 +440,6 @@ class VmixHttpService implements BroadcastService {
   @override
   Future<void> saveReplayBuffer() async {
     await _sendFunction('ReplayMarkInOut');
-  }
-
-  @override
-  Future<void> openMultiviewProjector() async {
-    // vMix renders inputs continuously by default; no projector required.
   }
 
   String _findInputId(String sceneName) {

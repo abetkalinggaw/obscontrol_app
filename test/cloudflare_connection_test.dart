@@ -351,7 +351,7 @@ void main() {
     expect(await credentials.read(key), _headers);
     await settings.clearRecentDevices();
     expect(await credentials.read(key), isEmpty);
-    expect(storage.loadProfiles().single.host, '192.168.1.100');
+    expect(storage.loadProfiles(), isEmpty);
   });
 
   test('credentials can be replaced and incomplete/header-injection values are rejected', () async {

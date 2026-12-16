@@ -1,14 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/services/broadcast_service.dart';
 import '../core/services/storage_service.dart';
 import '../models/obs_audio_source.dart';
 import 'obs_provider.dart';
 import 'settings_provider.dart';
 
-enum AudioMixerViewMode {
-  vertical,
-  horizontal,
-}
+enum AudioMixerViewMode { vertical, horizontal }
 
 class AudioViewModeNotifier extends Notifier<AudioMixerViewMode> {
   StorageService get _storage => ref.read(storageServiceProvider);
@@ -24,16 +22,25 @@ class AudioViewModeNotifier extends Notifier<AudioMixerViewMode> {
   void setMode(AudioMixerViewMode mode) {
     if (state != mode) {
       state = mode;
-      _storage.setAudioMixerViewMode(mode == AudioMixerViewMode.horizontal ? 'horizontal' : 'vertical');
+      _storage.setAudioMixerViewMode(
+        mode == AudioMixerViewMode.horizontal ? 'horizontal' : 'vertical',
+      );
     }
   }
 
   void toggle() {
-    setMode(state == AudioMixerViewMode.vertical ? AudioMixerViewMode.horizontal : AudioMixerViewMode.vertical);
+    setMode(
+      state == AudioMixerViewMode.vertical
+          ? AudioMixerViewMode.horizontal
+          : AudioMixerViewMode.vertical,
+    );
   }
 }
 
-final audioViewModeProvider = NotifierProvider<AudioViewModeNotifier, AudioMixerViewMode>(AudioViewModeNotifier.new);
+final audioViewModeProvider =
+    NotifierProvider<AudioViewModeNotifier, AudioMixerViewMode>(
+      AudioViewModeNotifier.new,
+    );
 
 class HiddenAudioChannelsNotifier extends Notifier<Set<String>> {
   StorageService get _storage => ref.read(storageServiceProvider);
@@ -74,7 +81,8 @@ class HiddenAudioChannelsNotifier extends Notifier<Set<String>> {
 
 final hiddenAudioChannelsProvider =
     NotifierProvider<HiddenAudioChannelsNotifier, Set<String>>(
-        HiddenAudioChannelsNotifier.new);
+      HiddenAudioChannelsNotifier.new,
+    );
 
 class MonitoredAudioChannelNotifier extends Notifier<String?> {
   StorageService get _storage => ref.read(storageServiceProvider);
@@ -93,21 +101,16 @@ class MonitoredAudioChannelNotifier extends Notifier<String?> {
 
 final monitoredAudioChannelProvider =
     NotifierProvider<MonitoredAudioChannelNotifier, String?>(
-        MonitoredAudioChannelNotifier.new);
+      MonitoredAudioChannelNotifier.new,
+    );
 
 class AudioState {
   final List<ObsAudioSource> sources;
 
-  const AudioState({
-    this.sources = const [],
-  });
+  const AudioState({this.sources = const []});
 
-  AudioState copyWith({
-    List<ObsAudioSource>? sources,
-  }) {
-    return AudioState(
-      sources: sources ?? this.sources,
-    );
+  AudioState copyWith({List<ObsAudioSource>? sources}) {
+    return AudioState(sources: sources ?? this.sources);
   }
 }
 
@@ -117,6 +120,9 @@ class AudioNotifier extends Notifier<AudioState> {
   @override
   AudioState build() {
     final service = ref.watch(broadcastServiceProvider);
+    ref.listen(obsProvider.select((s) => s.connected), (_, connected) {
+      if (!connected) state = const AudioState();
+    });
     service.onAudioSourcesUpdated = (sources) {
       state = state.copyWith(sources: sources);
     };
@@ -132,5 +138,6 @@ class AudioNotifier extends Notifier<AudioState> {
   }
 }
 
-final audioProvider = NotifierProvider<AudioNotifier, AudioState>(AudioNotifier.new);
-
+final audioProvider = NotifierProvider<AudioNotifier, AudioState>(
+  AudioNotifier.new,
+);
